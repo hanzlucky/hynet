@@ -1,0 +1,10 @@
+[Unit]
+Description=Hynet scheduler (expired, suspend, rekonsiliasi pembayaran)
+
+[Service]
+Type=oneshot
+User=hynet
+Group=hynet
+WorkingDirectory=/var/www/hynet
+ExecStart=/usr/bin/php artisan schedule:run
+NoNewPrivileges=true
