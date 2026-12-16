@@ -106,8 +106,61 @@ Jika chain `forward` Anda default drop, tambahkan juga rule accept untuk `dst-ad
    chmod 600 /etc/ssl/hynet/origin.key && nginx -t && systemctl reload nginx
    ```
 5. **SSL/TLS → Edge Certificates**: Always Use HTTPS = On, Minimum TLS = 1.2.
-6. **Security → WAF → Custom rules**: buat rule *Skip* untuk path `/webhooks/` agar webhook payment gateway tidak terkena challenge. Tambahkan *Rate limiting* untuk `/login`, `/register`, `/forgot-password`.
-7. (Disarankan) **SSL/TLS → Origin Server → Authenticated Origin Pulls = On**, unduh CA Cloudflare ke `/etc/ssl/hynet/cloudflare-origin-pull-ca.pem`, lalu aktifkan dua baris `ssl_client_certificate`/`ssl_verify_client` di `/etc/nginx/sites-available/hynet`.
+6. **Aturan keamanan (WAF)**, lihat [langkah 8a](#8a-aturan-waf-cloudflare).
+7. (Disarankan) **Authenticated Origin Pulls**, lihat [langkah 8b](#8b-authenticated-origin-pulls).
+
+### 8a. Aturan WAF Cloudflare
+
+Menu Cloudflare bisa sedikit berbeda: di dashboard baru namanya **Security → Security rules**, di dashboard lama **Security → WAF**.
+
+**Rate limiting (paket Free hanya boleh 1 aturan, periode 10 detik):**
+
+1. Buka domain `hynet.my.id` → **Security → Security rules → Create rule → Rate limiting rules**.
+2. Nama: `Batasi login`.
+3. Klik **Edit expression** lalu tempel:
+   ```
+   (http.request.uri.path in {"/login" "/register" "/forgot-password" "/reset-password"})
+   ```
+4. *Same characteristics*: **IP**. *When rate exceeds*: **10 requests** per **10 seconds**.
+5. *Then take action*: **Block**, durasi **10 seconds**. Klik **Deploy**.
+
+Aplikasi juga sudah membatasi login 5 kali per menit per akun, jadi aturan ini lapisan tambahan.
+
+**Skip untuk webhook pembayaran:**
+
+1. **Security → Security rules → Create rule → Custom rules**.
+2. Nama: `Izinkan webhook pembayaran`.
+3. **Edit expression**, tempel:
+   ```
+   starts_with(http.request.uri.path, "/webhooks/")
+   ```
+4. *Then take action*: **Skip**. Centang **All remaining custom rules** dan **Rate limiting rules**. Klik **Deploy**, lalu pastikan aturan ini berada **paling atas**.
+5. Di **Security → Settings** (atau **Security → Bots**), pastikan **Bot Fight Mode = Off**. Di paket Free, Bot Fight Mode tidak bisa dikecualikan per path dan bisa memblokir webhook Midtrans/Lynk.
+
+### 8b. Authenticated Origin Pulls
+
+Tujuannya: server hanya mau melayani koneksi yang benar-benar datang dari Cloudflare. **Urutan penting**: nyalakan di Cloudflare dulu, baru di Nginx. Kalau terbalik, website akan error 400.
+
+1. Cloudflare: **SSL/TLS → Origin Server → tab Authenticated Origin Pulls → bagian Global → On**. (Syarat: mode SSL sudah Full (strict).)
+2. Di CT, unduh CA milik Cloudflare dan aktifkan di Nginx:
+   ```bash
+   curl -fsSL https://developers.cloudflare.com/ssl/static/authenticated_origin_pull_ca.pem \
+     -o /etc/ssl/hynet/cloudflare-origin-pull-ca.pem
+   sed -i 's|# ssl_client_certificate|ssl_client_certificate|; s|# ssl_verify_client on;|ssl_verify_client on;|' \
+     /etc/nginx/sites-available/hynet
+   nginx -t && systemctl reload nginx
+   ```
+3. Uji:
+   - Buka `https://hynet.my.id` di browser: harus tetap tampil normal.
+   - Dari CT: `curl -k -s -o /dev/null -w '%{http_code}\n' https://127.0.0.1` harus menghasilkan **400** (karena tidak membawa sertifikat Cloudflare).
+4. Jika website malah error, batalkan dengan:
+   ```bash
+   sed -i 's|^\(\s*\)ssl_client_certificate|\1# ssl_client_certificate|; s|^\(\s*\)ssl_verify_client on;|\1# ssl_verify_client on;|' \
+     /etc/nginx/sites-available/hynet
+   nginx -t && systemctl reload nginx
+   ```
+
+Catatan: sertifikat Global dipakai bersama semua pengguna Cloudflare, jadi ini memastikan trafik lewat jaringan Cloudflare, ditambah firewall CHR yang hanya menerima IP Cloudflare. Sumber: [dokumentasi Cloudflare](https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/set-up/global/).
 
 ## 9. Midtrans (sandbox dulu)
 
