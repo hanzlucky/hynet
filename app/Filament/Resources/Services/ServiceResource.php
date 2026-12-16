@@ -101,6 +101,19 @@ class ServiceResource extends Resource
             ->recordActions([
                 EditAction::make(),
                 ActionGroup::make([
+                    Action::make('chrScript')->label('Script CHR')->icon(Heroicon::OutlinedCommandLine)
+                        ->visible(fn (Service $r) => filled($r->username) && $r->ip_address)
+                        ->modalHeading(fn (Service $r) => 'Perintah CHR untuk layanan #'.$r->id)
+                        ->modalDescription('Mode manual: tempel di terminal CHR untuk membuat akun dan port forward, lalu tekan "Tandai aktif". Bagian bawah untuk isolir manual.')
+                        ->modalSubmitAction(false)
+                        ->schema([
+                            \Filament\Infolists\Components\TextEntry::make('create')->label('Buat / perbarui')
+                                ->state(fn (Service $r) => \App\Provisioning\ScriptBuilder::chr($r))->fontFamily('mono')->copyable()
+                                ->formatStateUsing(fn ($state) => new \Illuminate\Support\HtmlString('<pre style="white-space:pre-wrap;font-size:12px">'.e($state).'</pre>')),
+                            \Filament\Infolists\Components\TextEntry::make('suspend')->label('Isolir')
+                                ->state(fn (Service $r) => \App\Provisioning\ScriptBuilder::chrSuspend($r))->fontFamily('mono')->copyable()
+                                ->formatStateUsing(fn ($state) => new \Illuminate\Support\HtmlString('<pre style="white-space:pre-wrap;font-size:12px">'.e($state).'</pre>')),
+                        ]),
                     Action::make('activate')->label('Tandai aktif (manual)')->icon(Heroicon::OutlinedCheckCircle)->color('success')
                         ->visible(fn (Service $r) => in_array($r->status, ['pending', 'provisioning']))
                         ->requiresConfirmation()

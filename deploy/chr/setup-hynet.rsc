@@ -1,0 +1,65 @@
+# =====================================================================
+# Setup awal CHR untuk Hynet (RouterOS v6.49 / v7)
+# TINJAU DULU sebelum dijalankan. Jalankan /export file=sebelum-hynet sebagai backup.
+# Ganti nilai yang ditandai <...>. Script ini TIDAK membuat akun pelanggan;
+# akun & port forward dibuat otomatis oleh website (atau manual via "Script CHR" di admin).
+# =====================================================================
+
+# --- 1. Profile PPP & IP tunnel ---
+/ppp profile
+add name=hynet-remote local-address=10.100.0.1 dns-server=1.1.1.1 use-encryption=yes only-one=yes \
+    change-tcp-mss=yes comment="hynet: VPN Remote"
+add name=hynet-speedtest local-address=10.100.0.1 dns-server=1.1.1.1 use-encryption=yes only-one=yes \
+    change-tcp-mss=yes rate-limit=50M/50M comment="hynet: VPN Speedtest"
+
+# --- 2. Server VPN ---
+# PENTING: CHR ini juga melayani pengguna lain. Bagian ini TIDAK mengubah default-profile atau
+# metode autentikasi server, karena setiap akun Hynet sudah menyebut profile-nya sendiri.
+# Cek dulu kondisi sekarang:
+#   /interface l2tp-server server print
+#   /interface sstp-server server print
+# L2TP: aktifkan IPsec opsional (pengguna lama tanpa IPsec tetap bisa). Ganti <IPSEC_SECRET>,
+# lalu isi nilai yang sama di admin Hynet > Node. Jika ipsec-secret sudah ada, pakai yang lama.
+/interface l2tp-server server set enabled=yes use-ipsec=yes ipsec-secret=<IPSEC_SECRET>
+# SSTP: jika belum aktif, buat sertifikat lalu aktifkan (lewati jika sudah aktif):
+# /certificate add name=hynet-ca common-name=hynet-ca key-usage=key-cert-sign,crl-sign
+# /certificate sign hynet-ca
+# /certificate add name=hynet-sstp common-name=vpn-jkt.hynet.my.id
+# /certificate sign hynet-sstp ca=hynet-ca
+# /interface sstp-server server set enabled=yes certificate=hynet-sstp
+# PPTP sebaiknya dimatikan jika tidak ada pengguna lama yang masih memakainya:
+# /interface pptp-server server set enabled=no
+
+# --- 3. NAT: balasan dari router pelanggan kembali lewat tunnel ---
+# Trafik dari internet ke port remote disamarkan sebagai 10.100.0.1 agar router pelanggan membalas lewat tunnel.
+/ip firewall nat
+add chain=srcnat dst-address=10.100.0.0/16 action=masquerade comment="hynet: remote via tunnel"
+# Internet untuk VPN Speedtest
+add chain=srcnat src-address=10.100.0.0/16 out-interface=<INTERFACE_WAN> action=masquerade comment="hynet: speedtest internet"
+
+# --- 4. Isolasi antar pelanggan ---
+/ip firewall filter
+add chain=forward src-address=10.100.0.0/16 dst-address=10.100.0.0/16 action=drop comment="hynet: isolasi antar pelanggan"
+add chain=forward src-address=10.100.0.0/16 dst-address=10.66.15.0/24 action=drop comment="hynet: pelanggan tidak boleh ke jaringan server"
+
+# --- 5. Proteksi brute force SSTP (pola 3 tahap: >3 koneksi baru per menit = blok 1 hari) ---
+# L2TP/IPsec mengandalkan password acak 20 karakter dari sistem + IPsec secret.
+/ip firewall filter
+add chain=input protocol=tcp dst-port=443 src-address-list=hynet-bruteforce action=drop comment="hynet: blok brute force"
+add chain=input protocol=tcp dst-port=443 connection-state=new src-address-list=hynet-stage3 action=add-src-to-address-list address-list=hynet-bruteforce address-list-timeout=1d comment="hynet: brute force"
+add chain=input protocol=tcp dst-port=443 connection-state=new src-address-list=hynet-stage2 action=add-src-to-address-list address-list=hynet-stage3 address-list-timeout=1m comment="hynet: brute force"
+add chain=input protocol=tcp dst-port=443 connection-state=new src-address-list=hynet-stage1 action=add-src-to-address-list address-list=hynet-stage2 address-list-timeout=1m comment="hynet: brute force"
+add chain=input protocol=tcp dst-port=443 connection-state=new action=add-src-to-address-list address-list=hynet-stage1 address-list-timeout=1m comment="hynet: brute force"
+# Catatan: rule di atas ditambahkan di akhir chain input. Pindahkan ke atas rule "accept" yang ada (drag di Winbox).
+
+# --- 6. User API khusus untuk website (hak minimum) ---
+/user group add name=hynet-api policy=api,read,write,test,!local,!telnet,!ssh,!ftp,!reboot,!policy,!winbox,!password,!web,!sniff,!sensitive,!romon
+# Buat user dengan password acak panjang. Ketik sendiri di terminal CHR, JANGAN kirim lewat chat:
+# /user add name=hynet-api group=hynet-api address=10.66.15.2/32 password=<PASSWORD_ACAK>
+# Isi user & password yang sama di admin Hynet > Node (tersimpan terenkripsi).
+
+# --- 7. API-SSL hanya dari CT website ---
+# /certificate add name=hynet-api-cert common-name=chr-api
+# /certificate sign hynet-api-cert
+/ip service set api-ssl disabled=no port=8729 address=10.66.15.2/32 certificate=hynet-api-cert
+/ip service set api disabled=yes

@@ -194,9 +194,25 @@ Isi `MAIL_*` di `.env` dengan SMTP penyedia Anda (Brevo, Mailgun, Amazon SES, ds
 bash /var/www/hynet/deploy/update.sh
 ```
 
-## Alur aktivasi saat ini
+## Aktivasi otomatis ke CHR (VPN Remote)
 
-Provisioning masih **manual** (`PROVISIONING_DRIVER=manual`): setelah pembayaran lunas, sistem membuat username dan password VPN, lalu admin membuat akun di CHR dan menekan **Tandai aktif** di admin → Layanan. Otomatisasi ke CHR lewat API-SSL sudah disiapkan di kode, tetapi baru diaktifkan setelah Anda menyetujui perubahan konfigurasi CHR.
+Tanpa langkah ini sistem berjalan dalam mode **manual**: setelah lunas, sistem tetap menyiapkan username, password, IP tunnel (`10.100.0.x`), dan 5 port remote, lalu admin menjalankan **Script CHR** (admin → Layanan → menu ⋮) dan menekan **Tandai aktif**.
+
+Untuk mode **otomatis** (buat akun, port forward, isolir saat expired, aktif kembali saat perpanjang):
+
+1. **Tinjau** `deploy/chr/setup-hynet.rsc`, sesuaikan nilai `<...>`, backup CHR (`/export file=sebelum-hynet`), lalu jalankan bagian per bagian di terminal CHR. Script ini tidak mengubah profile default atau akun pengguna lama.
+2. Di terminal CHR, buat user API sendiri (password acak, jangan dikirim lewat chat):
+   ```routeros
+   /user add name=hynet-api group=hynet-api address=10.66.15.2/32 password=<PASSWORD_ACAK>
+   ```
+3. Admin Hynet → **Infrastruktur → Node → JKT-01**: isi IP API (IP CHR di jaringan server, mis. `10.66.15.1`), user & password API, IPsec secret, IP publik `157.15.66.253`, pool `10.100.0.0/16`, IP tunnel CHR `10.100.0.1`.
+4. Di CT: set `PROVISIONING_DRIVER=routeros` di `.env`, lalu
+   ```bash
+   sudo -u hynet php /var/www/hynet/artisan optimize && systemctl restart hynet-queue
+   ```
+5. Uji dengan satu order: akun muncul di `/ppp secret print where comment~"hynet"` dan port di `/ip firewall nat print where comment~"hynet:svc"`.
+
+Pelanggan cukup menempel script dari halaman layanan ke router mereka. Remote: Winbox `vpn-jkt.hynet.my.id:<port>`, web OLT/ONT `http://vpn-jkt.hynet.my.id:<port>`.
 
 ## Daftar uji setelah deploy
 

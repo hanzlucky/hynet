@@ -25,35 +25,104 @@
 
         @if($service->username && in_array($service->status, ['active', 'provisioning']))
             <div class="card p-6">
-                <h2 class="text-lg font-semibold">Konfigurasi koneksi</h2>
+                <h2 class="text-lg font-semibold">Informasi koneksi</h2>
                 <dl class="mt-4 divide-y divide-slate-100 text-sm dark:divide-slate-800">
                     @foreach(array_filter([
-                        'Server' => $cfg['server'] ?? $service->node?->public_host,
+                        'Server' => \App\Provisioning\ScriptBuilder::server($service),
                         'Username' => $service->username,
                         'Password' => $service->secret,
-                        'IPsec secret (L2TP)' => $cfg['ipsec_secret'] ?? null,
-                        'Protokol' => isset($cfg['protocols']) ? implode(', ', (array) $cfg['protocols']) : null,
-                        'IP tunnel' => $service->ip_address,
+                        'IPsec secret (L2TP)' => $service->node?->ipsec_secret ?? ($cfg['ipsec_secret'] ?? null),
+                        'IP tunnel Anda' => $service->ip_address,
                         'IP Public' => $service->ipAddress?->address,
-                        'Port remote' => $cfg['remote_port'] ?? null,
                         'URL panel' => $cfg['panel_url'] ?? null,
                         'ACS URL (CWMP)' => $cfg['cwmp_url'] ?? null,
                     ]) as $k => $v)
                         <div class="flex items-center justify-between gap-4 py-3">
                             <dt class="text-slate-500">{{ $k }}</dt>
                             <dd class="flex items-center gap-2 font-mono text-slate-900 dark:text-white">
-                                @if($k === 'Password')
-                                    <span class="blur-sm transition hover:blur-none">{{ $v }}</span>
-                                @else
-                                    <span>{{ $v }}</span>
-                                @endif
+                                <span class="{{ in_array($k, ['Password', 'IPsec secret (L2TP)']) ? 'blur-sm transition hover:blur-none' : '' }}">{{ $v }}</span>
                                 <button type="button" class="btn-ghost !px-2 !py-1 text-xs" data-copy="{{ $v }}">Salin</button>
                             </dd>
                         </div>
                     @endforeach
                 </dl>
                 @if(!empty($cfg['notes']))<p class="mt-4 whitespace-pre-line text-sm">{{ $cfg['notes'] }}</p>@endif
-                <p class="mt-4 text-sm">Panduan pemasangan: <a class="text-brand-600 underline" href="{{ route('docs.show', 'vpn-remote-mikrotik') }}">Setup di MikroTik</a></p>
+            </div>
+
+            @if($service->remotePorts->isNotEmpty())
+                <div class="card p-6">
+                    <h2 class="text-lg font-semibold">Alamat remote</h2>
+                    <p class="mt-1 text-sm text-slate-500">Buka alamat ini dari mana saja setelah script di bawah dipasang dan tunnel tersambung.</p>
+                    <div class="mt-4 overflow-x-auto">
+                        <table class="table-x">
+                            <thead><tr><th>Perangkat</th><th>Alamat akses</th><th>Tujuan di jaringan Anda</th></tr></thead>
+                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                            @foreach(\App\Provisioning\ScriptBuilder::accessList($service) as $a)
+                                <tr class="{{ $a['ready'] ? '' : 'opacity-60' }}">
+                                    <td class="font-medium text-slate-900 dark:text-white">{{ $a['label'] }}</td>
+                                    <td class="font-mono">{{ $a['address'] }} <button type="button" class="btn-ghost !px-2 !py-1 text-xs" data-copy="{{ $a['address'] }}">Salin</button></td>
+                                    <td>{{ $a['target'] }}</td>
+                                </tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <details class="mt-6 rounded-xl border border-slate-200 p-4 dark:border-slate-700" @if($service->remotePorts->contains(fn ($p) => ! $p->isConfigured())) open @endif>
+                        <summary class="cursor-pointer text-sm font-semibold text-slate-900 dark:text-white">Atur tujuan remote (IP OLT / ONT)</summary>
+                        <p class="mt-2 text-sm text-slate-500">Isi IP lokal perangkat di jaringan Anda. Ketik <code>router</code> untuk router MikroTik itu sendiri, kosongkan untuk tidak dipakai.</p>
+                        <form method="POST" action="{{ route('services.ports', $service) }}" class="mt-4 space-y-3">
+                            @csrf @method('PUT')
+                            @foreach($service->remotePorts as $p)
+                                <div class="grid gap-2 sm:grid-cols-12 sm:items-center">
+                                    <input class="input sm:col-span-4" name="ports[{{ $p->id }}][label]" value="{{ old("ports.$p->id.label", $p->label) }}" maxlength="60">
+                                    <input class="input font-mono sm:col-span-5" name="ports[{{ $p->id }}][target_host]" value="{{ old("ports.$p->id.target_host", $p->target_host) }}" placeholder="192.168.1.10 atau router">
+                                    <input class="input font-mono sm:col-span-2" type="number" min="1" max="65535" name="ports[{{ $p->id }}][target_port]" value="{{ old("ports.$p->id.target_port", $p->target_port) }}">
+                                    <span class="text-xs text-slate-500 sm:col-span-1">:{{ $p->public_port }}</span>
+                                </div>
+                            @endforeach
+                            <button class="btn-primary">Simpan & perbarui script</button>
+                        </form>
+                    </details>
+                </div>
+            @endif
+
+            <div class="card p-6">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <h2 class="text-lg font-semibold">Script untuk router MikroTik Anda</h2>
+                    <div class="flex gap-1" role="tablist">
+                        <button type="button" class="script-tab btn bg-brand-600 !py-1.5 text-white" data-target="script-l2tp">L2TP/IPsec</button>
+                        <button type="button" class="script-tab btn-secondary !py-1.5" data-target="script-sstp">SSTP</button>
+                    </div>
+                </div>
+                <p class="mt-1 text-sm text-slate-500">Buka Winbox → New Terminal → tempel → Enter. Pilih SSTP jika jaringan Anda memblokir L2TP/IPsec. Berlaku untuk RouterOS v6 dan v7.</p>
+                @foreach(['l2tp', 'sstp'] as $proto)
+                    @php($script = \App\Provisioning\ScriptBuilder::customer($service, $proto))
+                    <div id="script-{{ $proto }}" class="script-panel mt-4 {{ $proto === 'l2tp' ? '' : 'hidden' }}">
+                        <div class="relative">
+                            <pre class="max-h-96 overflow-auto rounded-xl bg-slate-900 p-4 font-mono text-xs leading-6 text-slate-100 dark:bg-black">{{ $script }}</pre>
+                            <button type="button" class="btn absolute right-3 top-3 bg-white/10 !px-3 !py-1 text-xs text-white hover:bg-white/20" data-copy="{{ $script }}">Salin script</button>
+                        </div>
+                    </div>
+                @endforeach
+                <ul class="mt-4 list-disc space-y-1 pl-5 text-xs text-slate-500">
+                    <li>Cek tunnel: <code>/interface print where name=hynet-remote</code>. Status <strong>R</strong> berarti tersambung.</li>
+                    <li>Jika firewall input Anda memblokir Winbox dari luar, izinkan port 8291 dari interface <code>hynet-remote</code>.</li>
+                    <li>Script tidak mengubah default route atau internet Anda.</li>
+                </ul>
+                <script>
+                    document.querySelectorAll('.script-tab').forEach(b => b.addEventListener('click', () => {
+                        document.querySelectorAll('.script-panel').forEach(p => p.classList.add('hidden'));
+                        document.querySelectorAll('.script-tab').forEach(t => { t.classList.remove('bg-brand-600', 'text-white'); t.classList.add('btn-secondary'); });
+                        document.getElementById(b.dataset.target).classList.remove('hidden');
+                        b.classList.remove('btn-secondary'); b.classList.add('bg-brand-600', 'text-white');
+                    }));
+                </script>
+            </div>
+        @elseif($service->status === 'suspended')
+            <div class="card border-red-200 p-6 dark:border-red-500/30">
+                <h2 class="text-lg font-semibold">Layanan diisolir</h2>
+                <p class="mt-2 text-sm">Masa aktif habis sehingga akses remote dihentikan sementara. Perpanjang layanan dan akses akan aktif kembali otomatis setelah pembayaran diterima. Script di router tidak perlu diubah.</p>
             </div>
         @endif
     </div>

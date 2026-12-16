@@ -39,6 +39,7 @@ class NodeResource extends Resource
             TextInput::make('name')->required(),
             TextInput::make('location')->label('Lokasi'),
             TextInput::make('public_host')->label('Host publik untuk pelanggan')->required()->helperText('mis. vpn-jkt.hynet.my.id'),
+            TextInput::make('public_ip')->label('IP publik CHR')->ip()->helperText('Dipakai untuk dst-nat port remote, mis. 157.15.66.253'),
             TextInput::make('api_host')->label('IP API (privat)')->required(),
             TextInput::make('api_port')->numeric()->default(8729)->required(),
             Toggle::make('api_tls')->label('API-SSL')->default(true),
@@ -47,7 +48,12 @@ class NodeResource extends Resource
             TextInput::make('api_password')->label('Password API')->password()->revealable()->helperText('Disimpan terenkripsi. Kosongkan untuk tidak mengubah.')
                 ->dehydrated(fn ($state) => filled($state))->formatStateUsing(fn () => null),
             TextInput::make('routeros_version')->label('Versi RouterOS'),
-            TextInput::make('vpn_pool_cidr')->label('Pool VPN (CIDR)'),
+            TextInput::make('vpn_pool_cidr')->label('Pool IP tunnel pelanggan (CIDR)')->helperText('mis. 10.100.0.0/16'),
+            TextInput::make('vpn_local_address')->label('IP CHR di sisi tunnel')->ip()->helperText('mis. 10.100.0.1 (sama dengan local-address PPP profile)'),
+            TextInput::make('ipsec_secret')->label('IPsec secret L2TP')->password()->revealable()->helperText('Disimpan terenkripsi. Kosongkan untuk tidak mengubah.')
+                ->dehydrated(fn ($state) => filled($state))->formatStateUsing(fn () => null),
+            TextInput::make('port_range_start')->label('Port remote mulai')->numeric()->default(20000),
+            TextInput::make('port_range_end')->label('Port remote sampai')->numeric()->default(59999),
             Toggle::make('is_active')->default(true),
         ]);
     }

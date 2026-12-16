@@ -30,7 +30,7 @@ class ProvisionServiceJob implements ShouldQueue, ShouldBeUnique
 
     public static function provisioner(): Provisioner
     {
-        return config('hynet.provisioning.driver') === 'routeros' ? new RouterOsProvisioner : new ManualProvisioner;
+        return config('hynet.provisioning.driver') === 'routeros' ? app(RouterOsProvisioner::class) : app(ManualProvisioner::class);
     }
 
     public function handle(): void

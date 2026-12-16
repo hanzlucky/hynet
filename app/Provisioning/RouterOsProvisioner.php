@@ -5,117 +5,145 @@ namespace App\Provisioning;
 use App\Models\Node;
 use App\Models\Service;
 use RouterOS\Client;
+use RouterOS\Interfaces\ClientInterface;
 use RouterOS\Query;
 
 /**
- * Provisioning PPP (L2TP/SSTP) di MikroTik CHR lewat API-SSL.
- * Aktif hanya jika PROVISIONING_DRIVER=routeros. Belum dipakai sebelum disetujui.
- * User API di CHR harus group terbatas: read, write, api (tanpa policy/ssh/ftp/winbox).
+ * Provisioning otomatis di MikroTik CHR lewat API-SSL (RouterOS v6 & v7).
+ * - provision: PPP secret + IP tunnel statis + dst-nat port remote
+ * - suspend (isolir): secret disable, sesi diputus, NAT disable
+ * - unsuspend: kebalikannya
+ * - terminate: hapus semua
+ * Semua objek diberi comment "hynet:svc:<id>" sehingga mudah dilacak dan idempotent.
+ * Aktif hanya jika PROVISIONING_DRIVER=routeros.
  */
 class RouterOsProvisioner implements Provisioner
 {
-    private function client(Node $node): Client
+    public function __construct(private ?ClientInterface $client = null) {}
+
+    private function client(Node $node): ClientInterface
     {
-        return new Client([
+        return $this->client ??= new Client([
             'host' => $node->api_host,
             'user' => $node->api_username,
             'pass' => $node->api_password,
             'port' => $node->api_port,
             'ssl' => $node->api_tls,
-            'ssl_options' => ['verify_peer' => false, 'verify_peer_name' => false], // sertifikat self-signed CHR; batasi via firewall
+            // Sertifikat API-SSL CHR umumnya self-signed; akses API dibatasi ke IP CT lewat /ip service address.
+            'ssl_options' => ['verify_peer' => false, 'verify_peer_name' => false],
             'timeout' => 10,
         ]);
     }
 
-    private function node(Service $service): Node
+    private function find(ClientInterface $c, string $path, callable $filter): array
     {
-        if (! $service->node) {
-            $node = Node::where('is_active', true)->orderBy('id')->firstOrFail();
-            $service->update(['node_id' => $node->id]);
-            $service->setRelation('node', $node);
-        }
-
-        return $service->node;
+        return array_values(array_filter($c->query(new Query($path.'/print'))->read(), $filter));
     }
 
-    private function secretId(Client $c, string $username): ?string
+    private function natRules(ClientInterface $c, Service $s): array
     {
-        $rows = $c->query((new Query('/ppp/secret/print'))->where('name', $username))->read();
+        $prefix = ScriptBuilder::comment($s).':';
 
-        return $rows[0]['.id'] ?? null;
+        return $this->find($c, '/ip/firewall/nat', fn ($r) => str_starts_with($r['comment'] ?? '', $prefix));
+    }
+
+    private function secrets(ClientInterface $c, Service $s): array
+    {
+        $comment = ScriptBuilder::comment($s);
+
+        return $this->find($c, '/ppp/secret', fn ($r) => ($r['comment'] ?? '') === $comment || ($r['name'] ?? '') === $s->username);
     }
 
     public function provision(Service $service): void
     {
-        if ($service->product->type === 'genieacs') {
-            (new ManualProvisioner)->provision($service); // ACS disiapkan terpisah
+        $service->loadMissing('product');
+        if (! ResourceAllocator::needsTunnel($service)) {
+            (new ManualProvisioner)->provision($service); // GenieACS disiapkan terpisah
 
             return;
         }
 
         Credentials::ensure($service);
-        $node = $this->node($service);
+        app(ResourceAllocator::class)->allocate($service);
+        $service->refresh()->load('node', 'remotePorts', 'product');
+        $node = $service->node;
         $c = $this->client($node);
-        $profile = config('hynet.provisioning.profiles.'.$service->product->type, 'default');
+        $comment = ScriptBuilder::comment($service);
 
-        $q = $this->secretId($c, $service->username)
-            ? (new Query('/ppp/secret/set'))->equal('.id', $this->secretId($c, $service->username))
-            : (new Query('/ppp/secret/add'))->equal('name', $service->username);
-
-        $q->equal('password', $service->secret)
-            ->equal('service', 'any')
-            ->equal('profile', $profile)
-            ->equal('disabled', 'no')
-            ->equal('comment', 'hynet:service:'.$service->id);
-
-        if ($service->ip_address) {
-            $q->equal('remote-address', $service->ip_address);
+        // Bersihkan sisa lama (idempotent)
+        foreach ($this->secrets($c, $service) as $r) {
+            $c->query((new Query('/ppp/secret/remove'))->equal('.id', $r['.id']))->read();
+        }
+        foreach ($this->natRules($c, $service) as $r) {
+            $c->query((new Query('/ip/firewall/nat/remove'))->equal('.id', $r['.id']))->read();
         }
 
-        $c->query($q)->read();
+        $c->query((new Query('/ppp/secret/add'))
+            ->equal('name', $service->username)
+            ->equal('password', $service->secret)
+            ->equal('service', 'any')
+            ->equal('profile', config('hynet.provisioning.profiles.'.$service->product->type, 'default'))
+            ->equal('remote-address', $service->ip_address)
+            ->equal('comment', $comment))->read();
 
-        $service->update([
-            'status' => 'active',
-            'provisioning_status' => 'done',
-            'provisioning_error' => null,
-            'config' => array_merge($service->config ?? [], [
-                'server' => $node->public_host,
-                'protocols' => ['L2TP/IPsec', 'SSTP'],
-            ]),
-        ]);
+        foreach ($service->remotePorts as $p) {
+            $c->query((new Query('/ip/firewall/nat/add'))
+                ->equal('chain', 'dstnat')
+                ->equal('dst-address', $node->public_ip ?: '157.15.66.253')
+                ->equal('protocol', 'tcp')
+                ->equal('dst-port', (string) $p->public_port)
+                ->equal('action', 'dst-nat')
+                ->equal('to-addresses', $service->ip_address)
+                ->equal('to-ports', (string) $p->public_port)
+                ->equal('comment', $comment.':'.$p->public_port))->read();
+        }
+
+        $service->update(['status' => 'active', 'provisioning_status' => 'done', 'provisioning_error' => null]);
     }
 
-    private function setDisabled(Service $service, bool $disabled): void
+    private function setEnabled(Service $service, bool $enabled): void
     {
-        $c = $this->client($this->node($service));
-        if ($id = $this->secretId($c, $service->username)) {
-            $c->query((new Query('/ppp/secret/set'))->equal('.id', $id)->equal('disabled', $disabled ? 'yes' : 'no'))->read();
+        $c = $this->client($service->node ?? Node::findOrFail($service->node_id));
+        $flag = $enabled ? 'no' : 'yes';
+
+        foreach ($this->secrets($c, $service) as $r) {
+            $c->query((new Query('/ppp/secret/set'))->equal('.id', $r['.id'])->equal('disabled', $flag))->read();
         }
-        if ($disabled) {
-            foreach ($c->query((new Query('/ppp/active/print'))->where('name', $service->username))->read() as $row) {
-                $c->query((new Query('/ppp/active/remove'))->equal('.id', $row['.id']))->read();
+        foreach ($this->natRules($c, $service) as $r) {
+            $c->query((new Query('/ip/firewall/nat/set'))->equal('.id', $r['.id'])->equal('disabled', $flag))->read();
+        }
+        if (! $enabled) {
+            foreach ($this->find($c, '/ppp/active', fn ($r) => ($r['name'] ?? '') === $service->username) as $r) {
+                $c->query((new Query('/ppp/active/remove'))->equal('.id', $r['.id']))->read();
             }
         }
     }
 
     public function suspend(Service $service): void
     {
-        $this->setDisabled($service, true);
+        $this->setEnabled($service, false);
         $service->update(['status' => 'suspended', 'suspended_at' => now()]);
     }
 
     public function unsuspend(Service $service): void
     {
-        $this->setDisabled($service, false);
+        $this->setEnabled($service, true);
         $service->update(['status' => 'active', 'suspended_at' => null]);
     }
 
     public function terminate(Service $service): void
     {
-        $c = $this->client($this->node($service));
-        if ($id = $this->secretId($c, $service->username)) {
-            $c->query((new Query('/ppp/secret/remove'))->equal('.id', $id))->read();
+        $c = $this->client($service->node ?? Node::findOrFail($service->node_id));
+        foreach ($this->secrets($c, $service) as $r) {
+            $c->query((new Query('/ppp/secret/remove'))->equal('.id', $r['.id']))->read();
         }
+        foreach ($this->natRules($c, $service) as $r) {
+            $c->query((new Query('/ip/firewall/nat/remove'))->equal('.id', $r['.id']))->read();
+        }
+        foreach ($this->find($c, '/ppp/active', fn ($r) => ($r['name'] ?? '') === $service->username) as $r) {
+            $c->query((new Query('/ppp/active/remove'))->equal('.id', $r['.id']))->read();
+        }
+        $service->remotePorts()->delete();
         $service->ipAddress?->update(['service_id' => null]);
         $service->update(['status' => 'terminated']);
     }

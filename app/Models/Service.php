@@ -64,6 +64,11 @@ class Service extends Model
         return $this->hasOne(IpAddress::class);
     }
 
+    public function remotePorts(): HasMany
+    {
+        return $this->hasMany(RemotePort::class)->orderBy('sort');
+    }
+
     public function daysLeft(): ?int
     {
         return $this->expires_at ? (int) now()->startOfDay()->diffInDays($this->expires_at->copy()->startOfDay(), false) : null;

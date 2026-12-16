@@ -1,0 +1,137 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Jobs\ProvisionServiceJob;
+use App\Models\Invoice;
+use App\Models\Plan;
+use App\Models\Product;
+use App\Models\Service;
+use App\Models\User;
+use App\Provisioning\RouterOsProvisioner;
+use App\Provisioning\ScriptBuilder;
+use App\Services\PaymentService;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Tests\Support\FakeRouterOs;
+use Tests\TestCase;
+
+class VpnRemoteProvisioningTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private FakeRouterOs $ros;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DatabaseSeeder::class);
+        Notification::fake();
+        config(['hynet.provisioning.driver' => 'routeros']);
+        $this->ros = new FakeRouterOs;
+        $this->app->bind(RouterOsProvisioner::class, fn () => new RouterOsProvisioner($this->ros));
+    }
+
+    private function buyVpnRemote(User $user): Service
+    {
+        $plan = Product::where('type', 'vpn_remote')->first()->plans()->where('duration_months', 1)->first();
+        $this->actingAs($user)->post(route('order.store', $plan), ['agree' => '1']);
+        $inv = Invoice::latest('id')->first();
+        app(PaymentService::class)->markPaid($inv, 'manual', 'test-'.$inv->id);
+
+        return Service::latest('id')->first();
+    }
+
+    public function test_paid_order_creates_ppp_user_and_port_forwards_on_chr(): void
+    {
+        $svc = $this->buyVpnRemote(User::factory()->create(['phone' => '0812']));
+
+        $this->assertSame('active', $svc->status);
+        $this->assertSame('done', $svc->provisioning_status);
+        $this->assertSame('10.100.0.2', $svc->ip_address);
+        $this->assertCount(5, $svc->remotePorts);
+        $this->assertSame([20000, 20001, 20002, 20003, 20004], $svc->remotePorts->pluck('public_port')->all());
+
+        $secrets = $this->ros->items('/ppp/secret');
+        $this->assertCount(1, $secrets);
+        $this->assertSame($svc->username, $secrets[0]['name']);
+        $this->assertSame('10.100.0.2', $secrets[0]['remote-address']);
+        $this->assertSame('hynet-remote', $secrets[0]['profile']);
+
+        $nat = $this->ros->items('/ip/firewall/nat');
+        $this->assertCount(5, $nat);
+        $this->assertSame('157.15.66.253', $nat[0]['dst-address']);
+        $this->assertSame('10.100.0.2', $nat[0]['to-addresses']);
+
+        // pelanggan kedua mendapat IP & port berikutnya
+        $svc2 = $this->buyVpnRemote(User::factory()->create(['phone' => '0813']));
+        $this->assertSame('10.100.0.3', $svc2->ip_address);
+        $this->assertSame(20005, $svc2->remotePorts->first()->public_port);
+        $this->assertCount(10, $this->ros->items('/ip/firewall/nat'));
+    }
+
+    public function test_expiry_isolates_and_renewal_reactivates(): void
+    {
+        $user = User::factory()->create(['phone' => '0812']);
+        $svc = $this->buyVpnRemote($user);
+        $this->ros->tables['/ppp/active']['*99'] = ['.id' => '*99', 'name' => $svc->username];
+
+        $svc->update(['expires_at' => now()->subDays(2)]);
+        $this->artisan('hynet:lifecycle')->assertSuccessful();
+
+        $svc->refresh();
+        $this->assertSame('suspended', $svc->status);
+        $this->assertSame('true', $this->ros->items('/ppp/secret')[0]['disabled']);
+        $this->assertEmpty($this->ros->items('/ppp/active'));
+        foreach ($this->ros->items('/ip/firewall/nat') as $r) {
+            $this->assertSame('true', $r['disabled']);
+        }
+
+        $plan = $svc->plan;
+        $this->actingAs($user)->post(route('services.renew', $svc), ['plan_id' => $plan->id]);
+        app(PaymentService::class)->markPaid(Invoice::where('type', 'renew')->first(), 'manual', 'renew');
+
+        $svc->refresh();
+        $this->assertSame('active', $svc->status);
+        $this->assertTrue($svc->expires_at->isFuture());
+        $this->assertSame('false', $this->ros->items('/ppp/secret')[0]['disabled']);
+    }
+
+    public function test_customer_script_contains_tunnel_and_nat_for_targets(): void
+    {
+        $user = User::factory()->create(['phone' => '0812']);
+        $svc = $this->buyVpnRemote($user);
+        $olt = $svc->remotePorts[1];
+
+        $this->actingAs($user)->put(route('services.ports', $svc), ['ports' => [
+            $olt->id => ['label' => 'OLT ZTE', 'target_host' => '192.168.100.2', 'target_port' => 80],
+        ]])->assertRedirect();
+        $this->actingAs($user)->put(route('services.ports', $svc), ['ports' => [
+            $olt->id => ['label' => 'OLT', 'target_host' => '8.8.8.8', 'target_port' => 80],
+        ]])->assertSessionHasErrors('ports');
+
+        $script = ScriptBuilder::customer($svc->fresh());
+        $this->assertStringContainsString('/interface l2tp-client add name=hynet-remote connect-to=vpn-jkt.hynet.my.id user="'.$svc->username.'"', $script);
+        $this->assertStringContainsString('dst-port=20000 action=redirect to-ports=8291', $script);
+        $this->assertStringContainsString('dst-port=20001 action=dst-nat to-addresses=192.168.100.2 to-ports=80', $script);
+        $this->assertStringContainsString('src-address=10.100.0.1 dst-address=192.168.100.2', $script);
+        $this->assertStringNotContainsString('20002', $script); // slot ONT belum diisi
+
+        $this->assertStringContainsString('sstp-client add', ScriptBuilder::customer($svc->fresh(), 'sstp'));
+
+        $this->actingAs($user)->get(route('services.show', $svc))->assertOk()->assertSee('Script untuk router MikroTik Anda')->assertSee('vpn-jkt.hynet.my.id:20000');
+    }
+
+    public function test_manual_mode_still_allocates_and_shows_chr_script(): void
+    {
+        config(['hynet.provisioning.driver' => 'manual']);
+        $svc = $this->buyVpnRemote(User::factory()->create(['phone' => '0812']));
+
+        $this->assertSame('manual', $svc->provisioning_status);
+        $this->assertNotNull($svc->ip_address);
+        $this->assertCount(5, $svc->remotePorts);
+        $this->assertStringContainsString('/ppp secret add name="'.$svc->username.'"', ScriptBuilder::chr($svc));
+        $this->assertEmpty($this->ros->items('/ppp/secret'));
+    }
+}

@@ -19,9 +19,9 @@ class DatabaseSeeder extends Seeder
                 'slug' => 'vpn-remote', 'name' => 'VPN Remote', 'type' => 'vpn_remote', 'icon' => 'remote', 'sort_order' => 1,
                 'tagline' => 'Remote MikroTik, OLT, ONU, dan perangkat jaringan dari mana saja.',
                 'description' => 'Hubungkan router pelanggan ke node Hynet lewat L2TP/IPsec atau SSTP, lalu akses Winbox, web OLT, atau perangkat lain melalui port remote khusus untuk akun Anda.',
-                'features' => ['L2TP/IPsec dan SSTP', 'IP tunnel statis per akun', 'Port remote khusus (Winbox, web, SSH)', 'Cocok untuk MikroTik RouterOS v6 dan v7', 'Akun terisolasi antar pelanggan'],
+                'features' => ['L2TP/IPsec dan SSTP', 'IP tunnel statis per akun', '5 port remote: Winbox, web OLT, web ONT', 'Script siap tempel ke MikroTik', 'Cocok untuk MikroTik RouterOS v6 dan v7', 'Akun terisolasi antar pelanggan'],
                 'prices' => [1 => 25000, 3 => 70000, 6 => 135000, 12 => 250000],
-                'specs' => ['Protokol' => 'L2TP/IPsec, SSTP', 'Port remote' => '3 port'],
+                'specs' => ['Protokol' => 'L2TP/IPsec, SSTP', 'Port remote' => '5 port (Winbox, OLT, ONT)'],
             ],
             [
                 'slug' => 'vpn-speedtest', 'name' => 'VPN Speedtest', 'type' => 'vpn_speedtest', 'icon' => 'gauge', 'sort_order' => 2,
@@ -64,13 +64,24 @@ class DatabaseSeeder extends Seeder
             }
         }
 
-        Node::firstOrCreate(['name' => 'JKT-01'], [
+        // Node default. Hanya mengisi kolom yang masih kosong supaya editan admin tidak tertimpa.
+        $defaults = [
             'location' => 'Jakarta',
             'public_host' => 'vpn-jkt.hynet.my.id',
-            'api_host' => '10.66.10.1',
+            'public_ip' => '157.15.66.253',
+            'api_host' => '10.66.15.1',
             'api_port' => 8729,
             'routeros_version' => '6.49',
+            'vpn_pool_cidr' => '10.100.0.0/16',
+            'vpn_local_address' => '10.100.0.1',
             'is_active' => true,
-        ]);
+        ];
+        $node = Node::firstOrCreate(['name' => 'JKT-01'], $defaults);
+        foreach ($defaults as $k => $v) {
+            if ($node->{$k} === null) {
+                $node->{$k} = $v;
+            }
+        }
+        $node->save();
     }
 }

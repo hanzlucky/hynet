@@ -1,17 +1,21 @@
-<p>Panduan ini memasang klien VPN di router MikroTik pelanggan agar bisa diremote lewat server Hynet. Ganti <code>USERNAME</code>, <code>PASSWORD</code>, dan <code>SERVER</code> dengan data di menu Layanan Saya.</p>
-<h2>Opsi 1: L2TP/IPsec</h2>
-<pre>/interface l2tp-client add name=hynet connect-to=SERVER user=USERNAME password=PASSWORD \
-    use-ipsec=yes ipsec-secret=IPSEC_SECRET add-default-route=no disabled=no</pre>
-<p><code>IPSEC_SECRET</code> tertera di halaman detail layanan.</p>
-<h2>Opsi 2: SSTP</h2>
-<pre>/interface sstp-client add name=hynet connect-to=SERVER user=USERNAME password=PASSWORD \
-    add-default-route=no disabled=no</pre>
+<p>Setelah layanan VPN Remote aktif, semua yang Anda perlukan ada di halaman <strong>Layanan Saya → Detail</strong>.</p>
+<h2>1. Atur tujuan remote</h2>
+<p>Setiap akun mendapat 5 port remote: Winbox MikroTik, web OLT, dan web ONT (80, 443, 8080). Isi IP lokal OLT/ONT di jaringan Anda pada bagian <em>Atur tujuan remote</em>. Ketik <code>router</code> untuk router MikroTik itu sendiri.</p>
+<h2>2. Tempel script</h2>
+<p>Salin script dari dashboard (pilih L2TP/IPsec atau SSTP), buka Winbox → <strong>New Terminal</strong>, tempel, lalu tekan Enter. Script membuat interface <code>hynet-remote</code> dan aturan NAT berlabel <code>hynet</code>. Aman dijalankan ulang kapan saja.</p>
+<h2>3. Remote dari mana saja</h2>
+<p>Gunakan alamat di tabel <em>Alamat remote</em>, contoh:</p>
+<ul>
+    <li>Winbox: <code>vpn-jkt.hynet.my.id:20000</code></li>
+    <li>Web OLT: <code>http://vpn-jkt.hynet.my.id:20001</code></li>
+</ul>
 <h2>Cek koneksi</h2>
-<pre>/interface print where name=hynet
-/ip address print where interface=hynet</pre>
-<p>Status <strong>R</strong> (running) berarti tunnel tersambung. Akses perangkat lewat alamat dan port yang tertera di dashboard.</p>
+<pre>/interface print where name=hynet-remote
+/ip firewall nat print where comment~"hynet"</pre>
+<p>Status <strong>R</strong> (running) berarti tunnel tersambung.</p>
 <h3>Tips keamanan</h3>
 <ul>
     <li>Jangan bagikan password VPN. Satu akun untuk satu router.</li>
-    <li>Ganti password default Winbox dan batasi akses <code>/ip service</code> ke alamat VPN saja.</li>
+    <li>Ganti password default Winbox, OLT, dan ONT karena port remote bisa diakses dari internet.</li>
+    <li>Jika masa aktif habis, akses remote diisolir otomatis dan aktif kembali setelah perpanjangan. Script tidak perlu ditempel ulang.</li>
 </ul>

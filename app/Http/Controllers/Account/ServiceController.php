@@ -22,9 +22,46 @@ class ServiceController extends Controller
         abort_unless($service->user_id === $request->user()->id, 404);
 
         return view('account.services.show', [
-            'service' => $service->load('product', 'plan', 'node', 'invoices'),
+            'service' => $service->load('product', 'plan', 'node', 'invoices', 'remotePorts'),
             'plans' => $service->product->activePlans,
         ]);
+    }
+
+    public function updatePorts(Request $request, Service $service)
+    {
+        abort_unless($service->user_id === $request->user()->id, 404);
+        abort_unless($service->product->type === 'vpn_remote', 404);
+
+        $data = $request->validate([
+            'ports' => ['required', 'array'],
+            'ports.*.label' => ['required', 'string', 'max:60'],
+            'ports.*.target_host' => ['nullable', 'string', 'max:45'],
+            'ports.*.target_port' => ['required', 'integer', 'between:1,65535'],
+        ]);
+
+        foreach ($service->remotePorts as $port) {
+            $row = $data['ports'][$port->id] ?? null;
+            if (! $row) {
+                continue;
+            }
+            $host = trim((string) ($row['target_host'] ?? ''));
+            if ($host !== '' && $host !== 'router' && ! $this->isPrivateIpv4($host)) {
+                return back()->withErrors(['ports' => "IP tujuan {$host} harus IP lokal (mis. 192.168.x.x, 10.x.x.x, 172.16-31.x.x) atau kosong."])->withInput();
+            }
+            $port->update([
+                'label' => $row['label'],
+                'target_host' => $host === '' ? null : $host,
+                'target_port' => (int) $row['target_port'],
+            ]);
+        }
+
+        return redirect()->route('services.show', $service)->with('status', 'Tujuan remote disimpan. Script di bawah sudah diperbarui, tempel ulang ke router Anda.');
+    }
+
+    private function isPrivateIpv4(string $ip): bool
+    {
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false
+            && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false;
     }
 
     public function renew(Request $request, Service $service, BillingService $billing)
