@@ -31,7 +31,7 @@
                         'Server' => \App\Provisioning\ScriptBuilder::server($service),
                         'Username' => $service->username,
                         'Password' => $service->secret,
-                        'IPsec secret (L2TP)' => $service->node?->ipsec_secret ?? ($cfg['ipsec_secret'] ?? null),
+                        'IPsec secret (L2TP)' => \App\Provisioning\ScriptBuilder::ipsecSecret($service),
                         'IP tunnel Anda' => $service->ip_address,
                         'IP Public' => $service->ipAddress?->address,
                         'URL panel' => $cfg['panel_url'] ?? null,
@@ -47,6 +47,12 @@
                     @endforeach
                 </dl>
                 @if(!empty($cfg['notes']))<p class="mt-4 whitespace-pre-line text-sm">{{ $cfg['notes'] }}</p>@endif
+                @if($service->status === 'active' && $service->remotePorts->isNotEmpty())
+                    <form method="POST" action="{{ route('services.reset-secret', $service) }}" class="mt-4" onsubmit="return confirm('Ganti password VPN? Router yang memakai password lama akan terputus sampai script baru ditempel.')">
+                        @csrf
+                        <button class="btn-ghost !px-0 text-xs text-slate-500 hover:text-brand-600">Ganti password VPN</button>
+                    </form>
+                @endif
             </div>
 
             @if($service->remotePorts->isNotEmpty())

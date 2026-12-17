@@ -29,6 +29,7 @@ class VpnRemoteProvisioningTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         Notification::fake();
         config(['hynet.provisioning.driver' => 'routeros']);
+        \App\Models\Node::all()->each->update(['ipsec_secret' => 'psk-test']);
         $this->ros = new FakeRouterOs;
         $this->app->bind(RouterOsProvisioner::class, fn () => new RouterOsProvisioner($this->ros));
     }
@@ -60,7 +61,10 @@ class VpnRemoteProvisioningTest extends TestCase
         $this->assertSame('hynet-remote', $secrets[0]['profile']);
 
         $nat = $this->ros->items('/ip/firewall/nat');
-        $this->assertCount(1, $nat);
+        $this->assertCount(2, $nat); // dst-nat port + src-nat balasan
+        $this->assertSame('src-nat', $nat[1]['action']);
+        $this->assertSame('10.100.0.2', $nat[1]['dst-address']);
+        $this->assertSame('10.100.0.1', $nat[1]['to-addresses']);
         $this->assertSame('157.15.66.253', $nat[0]['dst-address']);
         $this->assertSame('10.100.0.2', $nat[0]['to-addresses']);
 
@@ -68,7 +72,7 @@ class VpnRemoteProvisioningTest extends TestCase
         $svc2 = $this->buyVpnRemote(User::factory()->create(['phone' => '0813']));
         $this->assertSame('10.100.0.3', $svc2->ip_address);
         $this->assertSame(20001, $svc2->remotePorts->first()->public_port);
-        $this->assertCount(2, $this->ros->items('/ip/firewall/nat'));
+        $this->assertCount(4, $this->ros->items('/ip/firewall/nat'));
     }
 
     public function test_expiry_isolates_and_renewal_reactivates(): void
@@ -157,7 +161,38 @@ class VpnRemoteProvisioningTest extends TestCase
             '*a' => ['.id' => '*a', 'name' => 'hynet-remote'],
             '*b' => ['.id' => '*b', 'name' => 'hynet-speedtest'],
         ];
-        $this->ros->tables['/ip/firewall/nat']['*c'] = ['.id' => '*c', 'comment' => 'hynet: remote via tunnel'];
+        \App\Models\Node::all()->each->update(['ipsec_secret' => 'psk-test']);
         $this->artisan('hynet:chr-check')->expectsOutputToContain('Siap untuk PROVISIONING_DRIVER=routeros')->assertSuccessful();
+    }
+
+    public function test_l2tp_script_never_contains_placeholder_secret(): void
+    {
+        \App\Models\Node::all()->each->update(['ipsec_secret' => null]);
+        $svc = $this->buyVpnRemote(User::factory()->create(['phone' => '0812']));
+        $script = ScriptBuilder::customer($svc->fresh());
+        $this->assertStringNotContainsString('IPSEC_SECRET', $script);
+        $this->assertStringNotContainsString('l2tp-client add', $script);
+        $this->assertStringContainsString('sstp-client add', ScriptBuilder::customer($svc->fresh(), 'sstp'));
+
+        \App\Models\Node::all()->each->update(['ipsec_secret' => 'psk-rahasia']);
+        $this->assertStringContainsString('ipsec-secret="psk-rahasia"', ScriptBuilder::customer($svc->fresh()));
+    }
+
+    public function test_customer_can_reset_vpn_password_and_chr_is_updated(): void
+    {
+        $user = User::factory()->create(['phone' => '0812']);
+        $svc = $this->buyVpnRemote($user);
+        $old = $svc->secret;
+
+        $this->actingAs($user)->post(route('services.reset-secret', $svc))->assertRedirect(route('services.show', $svc));
+        $new = $svc->fresh()->secret;
+        $this->assertNotSame($old, $new);
+        $secrets = $this->ros->items('/ppp/secret');
+        $this->assertCount(1, $secrets);
+        $this->assertSame($new, $secrets[0]['password']);
+        $this->assertCount(2, $this->ros->items('/ip/firewall/nat'));
+
+        $other = User::factory()->create();
+        $this->actingAs($other)->post(route('services.reset-secret', $svc))->assertNotFound();
     }
 }

@@ -45,15 +45,13 @@ class RouterOsProvisioner implements Provisioner
         $identity = $c->query(new Query('/system/identity/print'))->read()[0]['name'] ?? '?';
         $version = $c->query(new Query('/system/resource/print'))->read()[0]['version'] ?? '?';
         $profiles = array_column($c->query(new Query('/ppp/profile/print'))->read(), 'name');
-        $nat = $c->query(new Query('/ip/firewall/nat/print'))->read();
-        $hasMasq = (bool) array_filter($nat, fn ($r) => ($r['comment'] ?? '') === 'hynet: remote via tunnel');
 
         $checks = [];
         foreach (['vpn_remote', 'vpn_speedtest'] as $type) {
             $name = config('hynet.provisioning.profiles.'.$type);
             $checks['PPP profile '.$name] = in_array($name, $profiles, true);
         }
-        $checks['NAT masquerade 10.100.0.0/16 (hynet: remote via tunnel)'] = $hasMasq;
+        $checks['IPsec secret L2TP diisi di admin > Node'] = filled($node->ipsec_secret);
 
         return ['identity' => $identity, 'version' => $version, 'checks' => $checks];
     }
@@ -119,6 +117,17 @@ class RouterOsProvisioner implements Provisioner
                 ->equal('to-addresses', $service->ip_address)
                 ->equal('to-ports', (string) $p->public_port)
                 ->equal('comment', $comment.':'.$p->public_port))->read();
+        }
+
+        // Balasan dari router pelanggan harus kembali lewat tunnel: trafik dari internet ke IP tunnel
+        // pelanggan disamarkan sebagai IP CHR di sisi tunnel. Per layanan, jadi tidak bergantung pada pool.
+        if ($service->remotePorts->isNotEmpty()) {
+            $c->query((new Query('/ip/firewall/nat/add'))
+                ->equal('chain', 'srcnat')
+                ->equal('dst-address', $service->ip_address)
+                ->equal('action', 'src-nat')
+                ->equal('to-addresses', ScriptBuilder::localAddress($service))
+                ->equal('comment', $comment.':snat'))->read();
         }
 
         $service->update(['status' => 'active', 'provisioning_status' => 'done', 'provisioning_error' => null]);

@@ -4,7 +4,10 @@ namespace App\Http\Controllers\Account;
 
 use App\Http\Controllers\Controller;
 use App\Models\Plan;
+use App\Jobs\ProvisionServiceJob;
+use App\Models\AuditLog;
 use App\Models\Service;
+use Illuminate\Support\Str;
 use App\Services\BillingService;
 use Illuminate\Http\Request;
 
@@ -56,6 +59,25 @@ class ServiceController extends Controller
         }
 
         return redirect()->route('services.show', $service)->with('status', 'Tujuan remote disimpan. Script di bawah sudah diperbarui, tempel ulang ke router Anda.');
+    }
+
+    /** Ganti password VPN (mis. bila password pernah tersebar). Akun di CHR ikut diperbarui. */
+    public function resetSecret(Request $request, Service $service)
+    {
+        abort_unless($service->user_id === $request->user()->id, 404);
+        abort_unless($service->username && $service->status === 'active', 422);
+
+        $service->forceFill(['secret' => Str::password(20, symbols: false)])->save();
+        AuditLog::record('service.secret_reset', $service);
+
+        if (config('hynet.provisioning.driver') === 'routeros') {
+            ProvisionServiceJob::dispatch($service->id, 'provision');
+            $msg = 'Password VPN diganti. Tempel ulang script di bawah ke router Anda.';
+        } else {
+            $msg = 'Password VPN diganti. Admin akan memperbarui akun Anda di server, lalu tempel ulang script di bawah.';
+        }
+
+        return redirect()->route('services.show', $service)->with('status', $msg);
     }
 
     private function isPrivateIpv4(string $ip): bool

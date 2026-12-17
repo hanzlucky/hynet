@@ -29,6 +29,11 @@ class ScriptBuilder
         return $s->node?->remote_host ?: config('hynet.provisioning.remote_host', 'remote.hynet.my.id');
     }
 
+    public static function ipsecSecret(Service $s): ?string
+    {
+        return $s->node?->ipsec_secret ?: ($s->config['ipsec_secret'] ?? null);
+    }
+
     public static function localAddress(Service $s): string
     {
         return $s->node?->vpn_local_address ?: '10.100.0.1';
@@ -54,7 +59,7 @@ class ScriptBuilder
     public static function customer(Service $s, string $protocol = 'l2tp'): string
     {
         $s->loadMissing('remotePorts', 'node', 'product');
-        $ipsec = $s->node?->ipsec_secret ?: ($s->config['ipsec_secret'] ?? 'IPSEC_SECRET');
+        $ipsec = self::ipsecSecret($s);
         $q = fn ($v) => '"'.str_replace(['\\', '"', '$'], ['\\\\', '\\"', '\\$'], (string) $v).'"';
 
         $lines = [
@@ -69,6 +74,9 @@ class ScriptBuilder
             $lines[] = '/interface sstp-client add name='.self::IFACE.' connect-to='.self::server($s)
                 .' user='.$q($s->username).' password='.$q($s->secret)
                 .' profile=default-encryption add-default-route=no disabled=no comment="hynet"';
+        } elseif (blank($ipsec)) {
+            // IPsec secret belum diisi admin: jangan keluarkan placeholder yang pasti gagal.
+            $lines[] = '# L2TP/IPsec belum siap (IPsec secret server belum diatur). Pakai tab SSTP dulu atau hubungi support.';
         } else {
             $lines[] = '/interface l2tp-client add name='.self::IFACE.' connect-to='.self::server($s)
                 .' user='.$q($s->username).' password='.$q($s->secret)
@@ -119,6 +127,10 @@ class ScriptBuilder
         foreach ($s->remotePorts as $p) {
             $lines[] = '/ip firewall nat add chain=dstnat dst-address='.$publicIp.' protocol=tcp dst-port='.$p->public_port
                 .' action=dst-nat to-addresses='.$s->ip_address.' to-ports='.$p->public_port.' comment="'.$c.':'.$p->public_port.'"';
+        }
+        if ($s->remotePorts->isNotEmpty()) {
+            $lines[] = '/ip firewall nat add chain=srcnat dst-address='.$s->ip_address.' action=src-nat to-addresses='
+                .self::localAddress($s).' comment="'.$c.':snat"';
         }
 
         return implode("\n", $lines);

@@ -31,10 +31,11 @@ add name=hynet-speedtest local-address=10.100.0.1 dns-server=1.1.1.1 use-encrypt
 # PPTP sebaiknya dimatikan jika tidak ada pengguna lama yang masih memakainya:
 # /interface pptp-server server set enabled=no
 
-# --- 3. NAT: balasan dari router pelanggan kembali lewat tunnel ---
-# Trafik dari internet ke port remote disamarkan sebagai 10.100.0.1 agar router pelanggan membalas lewat tunnel.
+# --- 3. NAT ---
+# Balasan remote lewat tunnel kini dibuat OTOMATIS per pelanggan oleh website:
+#   chain=srcnat dst-address=<IP tunnel pelanggan> action=src-nat to-addresses=10.100.0.1 comment="hynet:svc:<id>:snat"
+# Rule generik masquerade dst 10.100.0.0/16 tidak diperlukan lagi (boleh dihapus jika sudah dibuat).
 /ip firewall nat
-add chain=srcnat dst-address=10.100.0.0/16 action=masquerade comment="hynet: remote via tunnel"
 # Internet untuk VPN Speedtest
 add chain=srcnat src-address=10.100.0.0/16 out-interface=<INTERFACE_WAN> action=masquerade comment="hynet: speedtest internet"
 

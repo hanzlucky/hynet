@@ -42,6 +42,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/layanan', [ServiceController::class, 'index'])->name('services.index');
     Route::get('/layanan/{service}', [ServiceController::class, 'show'])->name('services.show');
     Route::put('/layanan/{service}/port', [ServiceController::class, 'updatePorts'])->middleware('throttle:20,1')->name('services.ports');
+    Route::post('/layanan/{service}/ganti-password', [ServiceController::class, 'resetSecret'])->middleware('throttle:5,10')->name('services.reset-secret');
     Route::post('/layanan/{service}/perpanjang', [ServiceController::class, 'renew'])->middleware('throttle:10,1')->name('services.renew');
 
     Route::get('/order/{plan}', [OrderController::class, 'create'])->name('order.create');
