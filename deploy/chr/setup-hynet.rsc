@@ -24,8 +24,7 @@ add name=hynet-speedtest local-address=10.100.0.1 dns-server=1.1.1.1 use-encrypt
 # lalu isi nilai yang sama di admin Hynet > Node. Jika ipsec-secret sudah ada, pakai yang lama.
 /interface l2tp-server server set enabled=yes use-ipsec=yes ipsec-secret=<IPSEC_SECRET>
 # SSTP: jika belum aktif, buat sertifikat lalu aktifkan (lewati jika sudah aktif):
-# /certificate add name=hynet-ca common-name=hynet-ca key-usage=key-cert-sign,crl-sign
-# /certificate sign hynet-ca
+# (pakai hynet-ca dari bagian 7; buat dulu CA-nya jika belum ada)
 # /certificate add name=hynet-sstp common-name=vpn-jkt.hynet.my.id
 # /certificate sign hynet-sstp ca=hynet-ca
 # /interface sstp-server server set enabled=yes certificate=hynet-sstp
@@ -61,9 +60,16 @@ add chain=input protocol=tcp dst-port=443 connection-state=new action=add-src-to
 # Isi user & password yang sama di admin Hynet > Node (tersimpan terenkripsi).
 
 # --- 7. API-SSL hanya dari CT website ---
-# Lewati 2 baris certificate jika hynet-api-cert sudah ada (/certificate print). Sign butuh beberapa detik.
+# RouterOS 6.49 butuh CA lokal untuk sign sertifikat API (sign tanpa CA = "CA not found").
+# Cek dulu: /certificate print. Lewati baris yang objeknya sudah ada.
+# Jika hynet-api-cert sudah dibuat tapi gagal sign, hapus dulu: /certificate remove hynet-api-cert
+/certificate add name=hynet-ca common-name=hynet-ca days-valid=3650 key-usage=key-cert-sign,crl-sign
+/certificate sign hynet-ca
+# TUNGGU sampai sign selesai (beberapa detik s.d. 1 menit): /certificate print harus menunjukkan flag KLAT
+# (K = ada private key, A = authority, T = trusted) untuk hynet-ca, baru lanjut.
 /certificate add name=hynet-api-cert common-name=chr-api days-valid=3650 key-usage=tls-server
-/certificate sign hynet-api-cert
+/certificate sign hynet-api-cert ca=hynet-ca
+# TUNGGU lagi sampai hynet-api-cert punya flag K dan I (I = issued, sudah ditandatangani hynet-ca), baru jalankan /ip service di bawah.
 # Cek dulu: /ip service print detail where name~"api"
 # Jika api-ssl SUDAH dipakai dari IP lain, jangan timpa address-nya: tambahkan 10.66.15.2/32 ke daftar yang ada,
 # mis. address=10.66.15.2/32,<IP_LAMA>. Jika belum dipakai, cukup baris ini:
