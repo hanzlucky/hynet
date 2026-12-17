@@ -245,7 +245,7 @@ class VpnRemoteProvisioningTest extends TestCase
         $this->assertSame('active', $svc->status);
         $port = $svc->remotePorts()->first();
 
-        $this->actingAs($user)->get(route('services.show', $svc))->assertOk()->assertSee('Ganti tujuan remote')->assertDontSee('Tambah port remote');
+        $this->actingAs($user)->get(route('services.show', $svc))->assertOk()->assertSee('Atur tujuan remote')->assertSee('IP lokal perangkat')->assertDontSee('Tambah port remote');
         $this->actingAs($user)->put(route('services.ports', $svc), ['ports' => [
             $port->id => ['label' => 'ONT', 'target_host' => '192.168.1.1', 'target_port' => 80],
         ]])->assertRedirect(route('services.show', $svc))->assertSessionHasNoErrors();
@@ -287,5 +287,22 @@ class VpnRemoteProvisioningTest extends TestCase
             ->expectsQuestion('Ulangi IPsec secret', 'psk-cmd')
             ->assertSuccessful();
         $this->assertStringContainsString('ipsec-secret="psk-cmd"', ScriptBuilder::customer($svc->fresh()));
+    }
+
+    public function test_remote_target_form_with_device_and_port_presets(): void
+    {
+        $user = User::factory()->create(['phone' => '0812']);
+        $svc = $this->buyVpnRemote($user);
+        $port = $svc->remotePorts()->first();
+        $put = fn (array $row) => $this->actingAs($user)->put(route('services.ports', $svc), ['ports' => [$port->id => $row]]);
+
+        $put(['device' => 'ont', 'label' => '', 'target_host' => '', 'target_port' => '80'])->assertSessionHasErrors('ports');
+        $put(['device' => 'ont', 'label' => '', 'target_host' => '192.168.1.1', 'target_port' => 'custom', 'custom_port' => '8888'])->assertSessionHasNoErrors();
+        $port->refresh();
+        $this->assertSame(['ONT', '192.168.1.1', 8888], [$port->label, $port->target_host, $port->target_port]);
+
+        $put(['device' => 'router', 'label' => 'Winbox', 'target_host' => '192.168.1.1', 'target_port' => '8291'])->assertSessionHasNoErrors();
+        $this->assertSame('router', $port->fresh()->target_host);
+        $this->assertStringContainsString('action=redirect to-ports=8291', ScriptBuilder::customer($svc->fresh()));
     }
 }

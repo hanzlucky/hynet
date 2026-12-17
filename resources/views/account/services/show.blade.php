@@ -74,23 +74,79 @@
                         </table>
                     </div>
 
-                    <details class="mt-6 rounded-xl border border-slate-200 p-4 dark:border-slate-700" @if($service->remotePorts->contains(fn ($p) => ! $p->isConfigured())) open @endif>
-                        <summary class="cursor-pointer text-sm font-semibold text-slate-900 dark:text-white">Ganti tujuan remote (Winbox / OLT / ONT)</summary>
-                        <p class="mt-2 text-sm text-slate-500">Bawaannya ke Winbox router Anda (<code>router</code> port 8291). Untuk OLT/ONT, isi IP lokal perangkat (mis. 192.168.1.10) dan port web-nya: 80, 443, atau 8080. Setelah disimpan, tempel ulang script di bawah. Alamat remote Anda tidak berubah.</p>
-                        <form method="POST" action="{{ route('services.ports', $service) }}" class="mt-4 space-y-3">
+                    <details class="mt-6 rounded-xl border border-slate-200 p-4 dark:border-slate-700" open>
+                        <summary class="cursor-pointer text-sm font-semibold text-slate-900 dark:text-white">Atur tujuan remote (Winbox / OLT / ONT)</summary>
+                        <p class="mt-2 text-sm text-slate-500">Pilih perangkat yang mau diremote. Untuk OLT/ONT, isi IP lokalnya di jaringan Anda (yang biasa Anda buka dari laptop di kantor, mis. <code>192.168.1.1</code>). Setelah disimpan, <strong>tempel ulang script</strong> di bawah ke MikroTik Anda.</p>
+                        @error('ports')<p class="error mt-3">{{ $message }}</p>@enderror
+                        <form method="POST" action="{{ route('services.ports', $service) }}" class="mt-4 space-y-4">
                             @csrf @method('PUT')
-                            <datalist id="hynet-targets"><option value="router">Router MikroTik ini</option></datalist>
-                            <datalist id="hynet-ports"><option value="8291">Winbox</option><option value="80">Web HTTP (OLT/ONT)</option><option value="443">Web HTTPS</option><option value="8080">Web 8080</option></datalist>
                             @foreach($service->remotePorts as $p)
-                                <div class="grid gap-2 sm:grid-cols-12 sm:items-center">
-                                    <input class="input sm:col-span-4" name="ports[{{ $p->id }}][label]" value="{{ old("ports.$p->id.label", $p->label) }}" maxlength="60">
-                                    <input class="input font-mono sm:col-span-5" name="ports[{{ $p->id }}][target_host]" value="{{ old("ports.$p->id.target_host", $p->target_host) }}" placeholder="192.168.1.10 atau router" list="hynet-targets">
-                                    <input class="input font-mono sm:col-span-2" type="number" min="1" max="65535" list="hynet-ports" name="ports[{{ $p->id }}][target_port]" value="{{ old("ports.$p->id.target_port", $p->target_port) }}">
-                                    <span class="text-xs text-slate-500 sm:col-span-1">:{{ $p->public_port }}</span>
+                                @php($dev = old("ports.$p->id.device", $p->targetsRouter() ? 'router' : ($p->target_host ? (str_contains(strtolower($p->label), 'olt') ? 'olt' : (str_contains(strtolower($p->label), 'ont') ? 'ont' : 'other')) : 'none')))
+                                @php($tp = (string) old("ports.$p->id.target_port", $p->target_port))
+                                @php($preset = in_array($tp, ['8291', '80', '443', '8080'], true))
+                                <div class="remote-row space-y-3 rounded-lg bg-slate-50 p-4 dark:bg-slate-800/50" data-host="{{ \App\Provisioning\ScriptBuilder::remoteHost($service) }}:{{ $p->public_port }}">
+                                    <div class="grid gap-3 sm:grid-cols-2">
+                                        <div>
+                                            <label class="label">Perangkat</label>
+                                            <select class="input js-device" name="ports[{{ $p->id }}][device]">
+                                                <option value="router" @selected($dev === 'router')>Router MikroTik (Winbox)</option>
+                                                <option value="olt" @selected($dev === 'olt')>OLT</option>
+                                                <option value="ont" @selected($dev === 'ont')>ONT / modem</option>
+                                                <option value="other" @selected($dev === 'other')>Perangkat lain (CCTV, server, dll.)</option>
+                                                <option value="none" @selected($dev === 'none')>Belum dipakai</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="label">Nama (opsional)</label>
+                                            <input class="input" name="ports[{{ $p->id }}][label]" value="{{ old("ports.$p->id.label", $p->label) }}" maxlength="60" placeholder="mis. OLT ZTE Kantor">
+                                        </div>
+                                        <div class="js-ip-wrap">
+                                            <label class="label">IP lokal perangkat</label>
+                                            <input class="input font-mono" name="ports[{{ $p->id }}][target_host]" value="{{ $p->targetsRouter() ? '' : old("ports.$p->id.target_host", $p->target_host) }}" placeholder="192.168.1.10" inputmode="decimal">
+                                            <p class="mt-1 text-xs text-slate-500">Harus bisa di-ping dari MikroTik Anda.</p>
+                                        </div>
+                                        <div>
+                                            <label class="label">Port tujuan</label>
+                                            <div class="flex gap-2">
+                                                <select class="input js-port" name="ports[{{ $p->id }}][target_port]">
+                                                    <option value="8291" @selected($tp === '8291')>8291 · Winbox</option>
+                                                    <option value="80" @selected($tp === '80')>80 · Web HTTP</option>
+                                                    <option value="443" @selected($tp === '443')>443 · Web HTTPS</option>
+                                                    <option value="8080" @selected($tp === '8080')>8080 · Web HTTP</option>
+                                                    <option value="custom" @selected(! $preset)>Lainnya…</option>
+                                                </select>
+                                                <input class="input js-custom w-28 font-mono" type="number" min="1" max="65535" name="ports[{{ $p->id }}][custom_port]" value="{{ $preset ? '' : $tp }}" placeholder="port">
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <p class="text-xs text-slate-500">Alamat akses: <span class="js-preview font-mono text-slate-900 dark:text-white"></span></p>
                                 </div>
                             @endforeach
                             <button class="btn-primary">Simpan & perbarui script</button>
                         </form>
+                        <script>
+                            document.querySelectorAll('.remote-row').forEach(row => {
+                                const dev = row.querySelector('.js-device'), port = row.querySelector('.js-port'),
+                                      custom = row.querySelector('.js-custom'), ipWrap = row.querySelector('.js-ip-wrap'),
+                                      preview = row.querySelector('.js-preview'), host = row.dataset.host;
+                                const sync = (changedDevice) => {
+                                    const d = dev.value;
+                                    ipWrap.classList.toggle('hidden', d === 'router' || d === 'none');
+                                    const names = {router: 'Winbox MikroTik', olt: 'OLT', ont: 'ONT', other: 'Perangkat', none: ''};
+                                    const label = row.querySelector('input[name$="[label]"]');
+                                    if (changedDevice && (label.value === '' || Object.values(names).includes(label.value) || label.value.startsWith('Port tambahan'))) label.value = names[d];
+                                    if (changedDevice && d === 'router') port.value = '8291';
+                                    if (changedDevice && (d === 'olt' || d === 'ont') && port.value === '8291') port.value = '80';
+                                    custom.classList.toggle('hidden', port.value !== 'custom');
+                                    const p = port.value === 'custom' ? custom.value : port.value;
+                                    preview.textContent = d === 'none' ? '-' : (p === '8291' ? host + '  (buka di Winbox)' : (['443', '8443'].includes(p) ? 'https://' : 'http://') + host);
+                                };
+                                dev.addEventListener('change', () => sync(true));
+                                port.addEventListener('change', () => sync(false));
+                                custom.addEventListener('input', () => sync(false));
+                                sync(false);
+                            });
+                        </script>
                     </details>
                 </div>
             @endif

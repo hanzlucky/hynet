@@ -37,24 +37,40 @@ class ServiceController extends Controller
 
         $data = $request->validate([
             'ports' => ['required', 'array'],
-            'ports.*.label' => ['required', 'string', 'max:60'],
+            'ports.*.label' => ['nullable', 'string', 'max:60'],
+            'ports.*.device' => ['nullable', 'in:router,olt,ont,other,none'],
             'ports.*.target_host' => ['nullable', 'string', 'max:45'],
-            'ports.*.target_port' => ['required', 'integer', 'between:1,65535'],
+            'ports.*.target_port' => ['required'],
+            'ports.*.custom_port' => ['nullable', 'integer', 'between:1,65535'],
         ]);
+        $deviceNames = ['router' => 'Winbox MikroTik', 'olt' => 'OLT', 'ont' => 'ONT', 'other' => 'Perangkat'];
 
         foreach ($service->remotePorts as $port) {
             $row = $data['ports'][$port->id] ?? null;
             if (! $row) {
                 continue;
             }
+            $device = $row['device'] ?? null;
             $host = trim((string) ($row['target_host'] ?? ''));
-            if ($host !== '' && $host !== 'router' && ! $this->isPrivateIpv4($host)) {
-                return back()->withErrors(['ports' => "IP tujuan {$host} harus IP lokal (mis. 192.168.x.x, 10.x.x.x, 172.16-31.x.x) atau kosong."])->withInput();
+            if ($device === 'router') {
+                $host = 'router';
+            } elseif ($device === 'none') {
+                $host = '';
+            } elseif ($device !== null && $host === '') {
+                return back()->withErrors(['ports' => 'Isi IP lokal '.($deviceNames[$device] ?? 'perangkat').' (mis. 192.168.1.10).'])->withInput();
             }
+            if ($host !== '' && $host !== 'router' && ! $this->isPrivateIpv4($host)) {
+                return back()->withErrors(['ports' => "IP {$host} harus IP lokal di jaringan Anda (mis. 192.168.x.x, 10.x.x.x, 172.16-31.x.x)."])->withInput();
+            }
+            $targetPort = $row['target_port'] === 'custom' ? (int) ($row['custom_port'] ?? 0) : (int) $row['target_port'];
+            if ($targetPort < 1 || $targetPort > 65535) {
+                return back()->withErrors(['ports' => 'Port tujuan harus 1 sampai 65535.'])->withInput();
+            }
+            $label = trim((string) ($row['label'] ?? '')) ?: ($deviceNames[$device] ?? $port->label);
             $port->update([
-                'label' => $row['label'],
+                'label' => $label,
                 'target_host' => $host === '' ? null : $host,
-                'target_port' => (int) $row['target_port'],
+                'target_port' => $targetPort,
             ]);
         }
 
