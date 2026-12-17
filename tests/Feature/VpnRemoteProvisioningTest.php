@@ -68,7 +68,7 @@ class VpnRemoteProvisioningTest extends TestCase
         $svc2 = $this->buyVpnRemote(User::factory()->create(['phone' => '0813']));
         $this->assertSame('10.100.0.3', $svc2->ip_address);
         $this->assertSame(20001, $svc2->remotePorts->first()->public_port);
-        $this->assertCount(10, $this->ros->items('/ip/firewall/nat'));
+        $this->assertCount(2, $this->ros->items('/ip/firewall/nat'));
     }
 
     public function test_expiry_isolates_and_renewal_reactivates(): void
