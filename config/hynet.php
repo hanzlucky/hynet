@@ -31,11 +31,8 @@ return [
         'username_prefix' => env('VPN_USERNAME_PREFIX', 'hyn'),
         // Port remote bawaan untuk VPN Remote. target_host 'router' = router pelanggan; '' = IP diisi pelanggan.
         'default_remote_ports' => [
+            // 1 port remote per langganan. Pelanggan bisa mengganti tujuannya (Winbox/OLT/ONT) di halaman layanan.
             ['label' => 'Winbox MikroTik', 'target_host' => 'router', 'target_port' => 8291],
-            ['label' => 'Web OLT', 'target_host' => '', 'target_port' => 80],
-            ['label' => 'Web ONT (HTTP)', 'target_host' => '', 'target_port' => 80],
-            ['label' => 'Web ONT (HTTPS)', 'target_host' => '', 'target_port' => 443],
-            ['label' => 'Web ONT (8080)', 'target_host' => '', 'target_port' => 8080],
         ],
         'profiles' => [ // nama PPP profile di CHR per tipe produk
             'vpn_remote' => env('ROS_PROFILE_REMOTE', 'hynet-remote'),

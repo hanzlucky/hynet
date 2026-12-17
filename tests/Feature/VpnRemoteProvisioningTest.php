@@ -50,8 +50,8 @@ class VpnRemoteProvisioningTest extends TestCase
         $this->assertSame('active', $svc->status);
         $this->assertSame('done', $svc->provisioning_status);
         $this->assertSame('10.100.0.2', $svc->ip_address);
-        $this->assertCount(5, $svc->remotePorts);
-        $this->assertSame([20000, 20001, 20002, 20003, 20004], $svc->remotePorts->pluck('public_port')->all());
+        $this->assertCount(1, $svc->remotePorts);
+        $this->assertSame([20000], $svc->remotePorts->pluck('public_port')->all());
 
         $secrets = $this->ros->items('/ppp/secret');
         $this->assertCount(1, $secrets);
@@ -60,14 +60,14 @@ class VpnRemoteProvisioningTest extends TestCase
         $this->assertSame('hynet-remote', $secrets[0]['profile']);
 
         $nat = $this->ros->items('/ip/firewall/nat');
-        $this->assertCount(5, $nat);
+        $this->assertCount(1, $nat);
         $this->assertSame('157.15.66.253', $nat[0]['dst-address']);
         $this->assertSame('10.100.0.2', $nat[0]['to-addresses']);
 
         // pelanggan kedua mendapat IP & port berikutnya
         $svc2 = $this->buyVpnRemote(User::factory()->create(['phone' => '0813']));
         $this->assertSame('10.100.0.3', $svc2->ip_address);
-        $this->assertSame(20005, $svc2->remotePorts->first()->public_port);
+        $this->assertSame(20001, $svc2->remotePorts->first()->public_port);
         $this->assertCount(10, $this->ros->items('/ip/firewall/nat'));
     }
 
@@ -102,7 +102,7 @@ class VpnRemoteProvisioningTest extends TestCase
     {
         $user = User::factory()->create(['phone' => '0812']);
         $svc = $this->buyVpnRemote($user);
-        $olt = $svc->remotePorts[1];
+        $olt = $svc->remotePorts[0]; // satu-satunya port, dialihkan dari Winbox ke OLT
 
         $this->actingAs($user)->put(route('services.ports', $svc), ['ports' => [
             $olt->id => ['label' => 'OLT ZTE', 'target_host' => '192.168.100.2', 'target_port' => 80],
@@ -113,14 +113,14 @@ class VpnRemoteProvisioningTest extends TestCase
 
         $script = ScriptBuilder::customer($svc->fresh());
         $this->assertStringContainsString('/interface l2tp-client add name=hynet-remote connect-to=vpn-jkt.hynet.my.id user="'.$svc->username.'"', $script);
-        $this->assertStringContainsString('dst-port=20000 action=redirect to-ports=8291', $script);
-        $this->assertStringContainsString('dst-port=20001 action=dst-nat to-addresses=192.168.100.2 to-ports=80', $script);
+        $this->assertStringContainsString('dst-port=20000 action=dst-nat to-addresses=192.168.100.2 to-ports=80', $script);
         $this->assertStringContainsString('src-address=10.100.0.1 dst-address=192.168.100.2', $script);
-        $this->assertStringNotContainsString('20002', $script); // slot ONT belum diisi
+        $this->assertStringNotContainsString('to-ports=8291', $script);
+        $this->assertStringContainsString('http://remote.hynet.my.id:20000', $script);
 
         $this->assertStringContainsString('sstp-client add', ScriptBuilder::customer($svc->fresh(), 'sstp'));
 
-        $this->actingAs($user)->get(route('services.show', $svc))->assertOk()->assertSee('Script untuk router MikroTik Anda')->assertSee('remote.hynet.my.id:20000');
+        $this->actingAs($user)->get(route('services.show', $svc))->assertOk()->assertSee('Script untuk router MikroTik Anda')->assertSee('http://remote.hynet.my.id:20000');
     }
 
     public function test_manual_mode_still_allocates_and_shows_chr_script(): void
@@ -130,7 +130,7 @@ class VpnRemoteProvisioningTest extends TestCase
 
         $this->assertSame('manual', $svc->provisioning_status);
         $this->assertNotNull($svc->ip_address);
-        $this->assertCount(5, $svc->remotePorts);
+        $this->assertCount(1, $svc->remotePorts);
         $this->assertStringContainsString('/ppp secret add name="'.$svc->username.'"', ScriptBuilder::chr($svc));
         $this->assertEmpty($this->ros->items('/ppp/secret'));
     }

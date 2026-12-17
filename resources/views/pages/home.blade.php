@@ -7,7 +7,7 @@
     <div class="container-x py-20 text-center sm:py-28">
         <span class="badge-blue"><span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"></span> Node Jakarta aktif · Trial VPN Remote 3 hari gratis</span>
         <h1 class="mx-auto mt-6 max-w-4xl text-4xl font-bold sm:text-6xl">Remote jaringan pelanggan Anda, <span class="bg-gradient-to-r from-brand-500 to-cyan-400 bg-clip-text text-transparent">kapan saja, dari mana saja.</span></h1>
-        <p class="mx-auto mt-6 max-w-2xl text-lg text-slate-600 dark:text-slate-400">VPN Remote MikroTik mulai <strong class="text-slate-900 dark:text-white">Rp8.000/bulan</strong> dengan 5 port untuk Winbox, OLT, dan ONT. Bayar QRIS, akun dibuat otomatis, script tinggal tempel.</p>
+        <p class="mx-auto mt-6 max-w-2xl text-lg text-slate-600 dark:text-slate-400">VPN Remote MikroTik mulai <strong class="text-slate-900 dark:text-white">Rp8.000/bulan</strong> untuk remote Winbox, OLT, atau ONT dari mana saja. Bayar QRIS, akun dibuat otomatis, script tinggal tempel.</p>
         <div class="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
             <a href="{{ route('register') }}" class="btn-primary px-6 py-3 text-base">Coba gratis 3 hari <x-ui-icon name="arrow" class="h-4 w-4"/></a>
             <a href="#harga" class="btn-secondary px-6 py-3 text-base">Lihat harga</a>
@@ -38,7 +38,7 @@
         </div>
         <div class="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             @foreach([
-                ['remote', '5 port per akun', 'Winbox 8291, web OLT, dan web ONT 80/443/8080 dalam satu akun. Atur IP tujuannya sendiri dari dashboard.'],
+                ['remote', 'Tujuan remote bebas diatur', 'Arahkan port remote ke Winbox 8291, web OLT, atau web ONT 80/443/8080. Ganti tujuannya kapan saja dari dashboard.'],
                 ['bolt', 'Aktif otomatis', 'Bayar QRIS, akun VPN langsung dibuat di server. Tidak perlu menunggu admin membalas chat.'],
                 ['list', 'Script siap tempel', 'Script L2TP atau SSTP lengkap dengan NAT ke OLT/ONT. Cocok untuk RouterOS v6 dan v7.'],
                 ['clock', 'Isolir & aktif kembali otomatis', 'Pengingat H-7, H-3, H-1. Setelah perpanjang, akses kembali tanpa ganti script.'],

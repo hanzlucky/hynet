@@ -69,15 +69,17 @@
                     </div>
 
                     <details class="mt-6 rounded-xl border border-slate-200 p-4 dark:border-slate-700" @if($service->remotePorts->contains(fn ($p) => ! $p->isConfigured())) open @endif>
-                        <summary class="cursor-pointer text-sm font-semibold text-slate-900 dark:text-white">Atur tujuan remote (IP OLT / ONT)</summary>
-                        <p class="mt-2 text-sm text-slate-500">Isi IP lokal perangkat di jaringan Anda. Ketik <code>router</code> untuk router MikroTik itu sendiri, kosongkan untuk tidak dipakai.</p>
+                        <summary class="cursor-pointer text-sm font-semibold text-slate-900 dark:text-white">Ganti tujuan remote (Winbox / OLT / ONT)</summary>
+                        <p class="mt-2 text-sm text-slate-500">Bawaannya ke Winbox router Anda (<code>router</code> port 8291). Untuk OLT/ONT, isi IP lokal perangkat (mis. 192.168.1.10) dan port web-nya: 80, 443, atau 8080. Setelah disimpan, tempel ulang script di bawah. Alamat remote Anda tidak berubah.</p>
                         <form method="POST" action="{{ route('services.ports', $service) }}" class="mt-4 space-y-3">
                             @csrf @method('PUT')
+                            <datalist id="hynet-targets"><option value="router">Router MikroTik ini</option></datalist>
+                            <datalist id="hynet-ports"><option value="8291">Winbox</option><option value="80">Web HTTP (OLT/ONT)</option><option value="443">Web HTTPS</option><option value="8080">Web 8080</option></datalist>
                             @foreach($service->remotePorts as $p)
                                 <div class="grid gap-2 sm:grid-cols-12 sm:items-center">
                                     <input class="input sm:col-span-4" name="ports[{{ $p->id }}][label]" value="{{ old("ports.$p->id.label", $p->label) }}" maxlength="60">
-                                    <input class="input font-mono sm:col-span-5" name="ports[{{ $p->id }}][target_host]" value="{{ old("ports.$p->id.target_host", $p->target_host) }}" placeholder="192.168.1.10 atau router">
-                                    <input class="input font-mono sm:col-span-2" type="number" min="1" max="65535" name="ports[{{ $p->id }}][target_port]" value="{{ old("ports.$p->id.target_port", $p->target_port) }}">
+                                    <input class="input font-mono sm:col-span-5" name="ports[{{ $p->id }}][target_host]" value="{{ old("ports.$p->id.target_host", $p->target_host) }}" placeholder="192.168.1.10 atau router" list="hynet-targets">
+                                    <input class="input font-mono sm:col-span-2" type="number" min="1" max="65535" list="hynet-ports" name="ports[{{ $p->id }}][target_port]" value="{{ old("ports.$p->id.target_port", $p->target_port) }}">
                                     <span class="text-xs text-slate-500 sm:col-span-1">:{{ $p->public_port }}</span>
                                 </div>
                             @endforeach

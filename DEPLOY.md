@@ -224,7 +224,7 @@ Perhatian: seeder menimpa harga produk bawaan. Kalau setelah ini Anda mengubah h
 
 ## Aktivasi otomatis ke CHR (VPN Remote)
 
-Tanpa langkah ini sistem berjalan dalam mode **manual**: setelah lunas, sistem tetap menyiapkan username, password, IP tunnel (`10.100.0.x`), dan 5 port remote, lalu admin menjalankan **Script CHR** (admin → Layanan → menu ⋮) dan menekan **Tandai aktif**.
+Tanpa langkah ini sistem berjalan dalam mode **manual**: setelah lunas, sistem tetap menyiapkan username, password, IP tunnel (`10.100.0.x`), dan 1 port remote, lalu admin menjalankan **Script CHR** (admin → Layanan → menu ⋮) dan menekan **Tandai aktif**.
 
 Untuk mode **otomatis** (buat akun, port forward, isolir saat expired, aktif kembali saat perpanjang), jalankan sendiri langkah berikut. Website tidak butuh akses SSH ke CHR: ia hanya memakai user API khusus `hynet-api` dengan hak minimum, lewat API-SSL dari IP CT `10.66.15.2` saja. Password user ini Anda ketik sendiri di CHR dan di admin, tidak pernah lewat chat.
 
@@ -276,7 +276,7 @@ sudo -u hynet php /var/www/hynet/artisan optimize && sudo systemctl restart hyne
 ### E. Uji satu order
 
 1. Login sebagai pelanggan uji, aktifkan **Trial VPN Remote 3 hari** (tanpa bayar).
-2. Di CHR: `/ppp secret print where comment~"hynet"` dan `/ip firewall nat print where comment~"hynet:svc"` harus berisi akun dan 5 port baru.
+2. Di CHR: `/ppp secret print where comment~"hynet"` dan `/ip firewall nat print where comment~"hynet:svc"` harus berisi akun dan 1 port baru.
 3. Tempel script dari halaman layanan ke MikroTik uji, lalu buka `remote.hynet.my.id:<port Winbox>` dari Winbox.
 4. Untuk mematikan otomatisasi kapan saja: ubah lagi ke `PROVISIONING_DRIVER=manual`, lalu `artisan optimize` dan restart `hynet-queue`.
 

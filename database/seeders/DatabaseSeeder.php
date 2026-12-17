@@ -21,10 +21,10 @@ class DatabaseSeeder extends Seeder
             [
                 'slug' => 'vpn-remote', 'name' => 'VPN Remote', 'type' => 'vpn_remote', 'icon' => 'remote', 'sort_order' => 1,
                 'tagline' => 'Remote MikroTik, OLT, dan ONT pelanggan dari mana saja. Mulai Rp6 ribuan/bulan.',
-                'description' => 'Hubungkan router ke node Hynet Jakarta lewat L2TP/IPsec atau SSTP, lalu akses Winbox, web OLT, dan web ONT melalui 5 port remote khusus. Akun dibuat otomatis setelah bayar dan script tinggal ditempel ke MikroTik.',
-                'features' => ['5 port remote: Winbox 8291, OLT 80, ONT 80/443/8080', 'Akun aktif otomatis setelah bayar', 'Script siap tempel, RouterOS v6 & v7', 'L2TP/IPsec dan SSTP', 'IP tunnel statis per akun', 'Akun terisolasi antar pelanggan', 'Trial gratis 3 hari'],
+                'description' => 'Hubungkan router ke node Hynet Jakarta lewat L2TP/IPsec atau SSTP, lalu akses Winbox, web OLT, dan web ONT melalui port remote khusus. Akun dibuat otomatis setelah bayar dan script tinggal ditempel ke MikroTik.',
+                'features' => ['1 port remote: Winbox 8291, OLT, atau ONT (tujuan bisa diganti)', 'Akun aktif otomatis setelah bayar', 'Script siap tempel, RouterOS v6 & v7', 'L2TP/IPsec dan SSTP', 'IP tunnel statis per akun', 'Akun terisolasi antar pelanggan', 'Trial gratis 3 hari'],
                 'prices' => [1 => 8000, 3 => 22000, 6 => 42000, 12 => 75000], 'list' => 10000,
-                'specs' => ['Port remote' => '5 port', 'Protokol' => 'L2TP/IPsec, SSTP'],
+                'specs' => ['Port remote' => '1 port per langganan', 'Protokol' => 'L2TP/IPsec, SSTP'],
                 'trial_days' => 3,
             ],
             [
