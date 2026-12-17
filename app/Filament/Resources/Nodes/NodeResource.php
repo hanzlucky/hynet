@@ -51,7 +51,8 @@ class NodeResource extends Resource
             TextInput::make('routeros_version')->label('Versi RouterOS'),
             TextInput::make('vpn_pool_cidr')->label('Pool IP tunnel pelanggan (CIDR)')->helperText('mis. 10.100.0.0/16'),
             TextInput::make('vpn_local_address')->label('IP CHR di sisi tunnel')->ip()->helperText('mis. 10.100.0.1 (sama dengan local-address PPP profile)'),
-            TextInput::make('ipsec_secret')->label('IPsec secret L2TP')->password()->revealable()->helperText('Disimpan terenkripsi. Kosongkan untuk tidak mengubah.')
+            TextInput::make('ipsec_secret')->label('IPsec secret L2TP')->password()->revealable()
+                ->helperText(fn (?Node $record) => 'Disimpan terenkripsi. Kosongkan untuk tidak mengubah. Status sekarang: '.(filled($record?->ipsec_secret) ? 'TERISI' : 'KOSONG').'.')
                 ->dehydrated(fn ($state) => filled($state))->formatStateUsing(fn () => null),
             TextInput::make('port_range_start')->label('Port remote mulai')->numeric()->default(20000),
             TextInput::make('port_range_end')->label('Port remote sampai')->numeric()->default(59999),
@@ -74,6 +75,9 @@ class NodeResource extends Resource
                 TextColumn::make('api_port')
                     ->numeric()
                     ->sortable(),
+                IconColumn::make('ipsec_set')->label('IPsec')->boolean()
+                    ->state(fn (Node $record) => filled($record->ipsec_secret)),
+                TextColumn::make('services_count')->label('Layanan')->counts('services'),
                 IconColumn::make('api_tls')
                     ->boolean(),
                 TextColumn::make('routeros_version')
