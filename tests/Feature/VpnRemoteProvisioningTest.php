@@ -235,4 +235,41 @@ class VpnRemoteProvisioningTest extends TestCase
         $this->actingAs($user)->post(route('services.add-ports', $svc), ['qty' => 1])->assertSessionHasErrors('qty');
         $this->assertSame(0, Invoice::where('type', 'addon')->count());
     }
+
+    public function test_trial_service_can_change_remote_target(): void
+    {
+        $user = User::factory()->create(['phone' => '081234567890']);
+        $trial = Product::where('type', 'vpn_remote')->first()->trialPlan();
+        $this->actingAs($user)->post(route('order.store', $trial), ['agree' => '1'])->assertRedirect();
+        $svc = Service::firstOrFail();
+        $this->assertSame('active', $svc->status);
+        $port = $svc->remotePorts()->first();
+
+        $this->actingAs($user)->get(route('services.show', $svc))->assertOk()->assertSee('Ganti tujuan remote')->assertDontSee('Tambah port remote');
+        $this->actingAs($user)->put(route('services.ports', $svc), ['ports' => [
+            $port->id => ['label' => 'ONT', 'target_host' => '192.168.1.1', 'target_port' => 80],
+        ]])->assertRedirect(route('services.show', $svc))->assertSessionHasNoErrors();
+        $this->assertSame('192.168.1.1', $port->fresh()->target_host);
+        $this->assertStringContainsString('to-addresses=192.168.1.1 to-ports=80', ScriptBuilder::customer($svc->fresh()));
+    }
+
+    public function test_reset_customer_removes_services_on_chr_and_allows_trial_again(): void
+    {
+        $user = User::factory()->create(['email' => 'uji@example.com', 'phone' => '081234567890']);
+        $trial = Product::where('type', 'vpn_remote')->first()->trialPlan();
+        $this->actingAs($user)->post(route('order.store', $trial), ['agree' => '1']);
+        $this->assertCount(1, $this->ros->items('/ppp/secret'));
+
+        $this->artisan('hynet:customer', ['email' => 'uji@example.com'])->expectsOutputToContain('IPsec terisi')->assertSuccessful();
+        $this->artisan('hynet:customer', ['email' => 'uji@example.com', '--reset' => true])
+            ->expectsConfirmation('Hapus 1 layanan dan semua invoice uji@example.com? Akun di CHR juga dihapus.', 'yes')
+            ->assertSuccessful();
+
+        $this->assertSame(0, Service::count());
+        $this->assertSame(0, Invoice::count());
+        $this->assertCount(0, $this->ros->items('/ppp/secret'));
+        $this->assertCount(0, $this->ros->items('/ip/firewall/nat'));
+        $this->actingAs($user)->post(route('order.store', $trial), ['agree' => '1'])->assertSessionHasNoErrors();
+        $this->assertSame(1, Service::count());
+    }
 }

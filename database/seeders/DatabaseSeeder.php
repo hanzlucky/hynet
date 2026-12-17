@@ -97,7 +97,8 @@ class DatabaseSeeder extends Seeder
             'vpn_local_address' => '10.100.0.1',
             'is_active' => true,
         ];
-        $node = Node::firstOrCreate(['name' => 'JKT-01'], $defaults);
+        // Jangan membuat node kedua bila admin sudah mengganti nama node pertama.
+        $node = Node::orderBy('id')->first() ?? Node::create(['name' => 'JKT-01'] + $defaults);
         foreach ($defaults as $k => $v) {
             if ($node->{$k} === null) {
                 $node->{$k} = $v;

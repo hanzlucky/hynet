@@ -280,6 +280,15 @@ sudo -u hynet php /var/www/hynet/artisan optimize && sudo systemctl restart hyne
 3. Tempel script dari halaman layanan ke MikroTik uji, lalu buka `remote.hynet.my.id:<port Winbox>` dari Winbox.
 4. Untuk mematikan otomatisasi kapan saja: ubah lagi ke `PROVISIONING_DRIVER=manual`, lalu `artisan optimize` dan restart `hynet-queue`.
 
+### F. Cek & reset pelanggan uji
+
+```bash
+# Lihat layanan pelanggan: node, IPsec terisi atau tidak, port, error provisioning
+sudo -u hynet php /var/www/hynet/artisan hynet:customer email@pelanggan.com
+# Kosongkan pelanggan uji (hapus layanan + invoice + akun di CHR), trial bisa dipakai lagi. Akun login tetap.
+sudo -u hynet php /var/www/hynet/artisan hynet:customer email@pelanggan.com --reset
+```
+
 ## Daftar uji setelah deploy
 
 - [ ] `https://hynet.my.id` tampil, mode gelap/terang berfungsi
