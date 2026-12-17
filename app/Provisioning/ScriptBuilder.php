@@ -31,7 +31,8 @@ class ScriptBuilder
 
     public static function ipsecSecret(Service $s): ?string
     {
-        return $s->node?->ipsec_secret ?: ($s->config['ipsec_secret'] ?? null);
+        // Urutan: node layanan -> config layanan -> HYNET_IPSEC_SECRET di .env (cadangan satu CHR).
+        return $s->node?->ipsec_secret ?: (($s->config['ipsec_secret'] ?? null) ?: (config('hynet.provisioning.ipsec_secret') ?: null));
     }
 
     public static function localAddress(Service $s): string

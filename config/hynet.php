@@ -38,6 +38,8 @@ return [
         'remote_host' => env('HYNET_REMOTE_HOST', 'remote.hynet.my.id'),
         // Batas total port remote per layanan (bawaan + add-on)
         'max_remote_ports' => (int) env('MAX_REMOTE_PORTS', 10),
+        // Cadangan IPsec secret L2TP bila node belum diisi di admin. Lebih aman isi lewat: artisan hynet:set-ipsec
+        'ipsec_secret' => env('HYNET_IPSEC_SECRET'),
         'username_prefix' => env('VPN_USERNAME_PREFIX', 'hyn'),
         // Port remote bawaan untuk VPN Remote. target_host 'router' = router pelanggan; '' = IP diisi pelanggan.
         'default_remote_ports' => [

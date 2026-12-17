@@ -272,4 +272,20 @@ class VpnRemoteProvisioningTest extends TestCase
         $this->actingAs($user)->post(route('order.store', $trial), ['agree' => '1'])->assertSessionHasNoErrors();
         $this->assertSame(1, Service::count());
     }
+
+    public function test_set_ipsec_command_and_env_fallback(): void
+    {
+        \App\Models\Node::all()->each->update(['ipsec_secret' => null]);
+        $svc = $this->buyVpnRemote(User::factory()->create(['phone' => '0812']));
+
+        config(['hynet.provisioning.ipsec_secret' => 'psk-env']);
+        $this->assertStringContainsString('ipsec-secret="psk-env"', ScriptBuilder::customer($svc->fresh()));
+        config(['hynet.provisioning.ipsec_secret' => null]);
+
+        $this->artisan('hynet:set-ipsec')
+            ->expectsQuestion('IPsec secret (sama dengan /interface l2tp-server server print di CHR)', 'psk-cmd')
+            ->expectsQuestion('Ulangi IPsec secret', 'psk-cmd')
+            ->assertSuccessful();
+        $this->assertStringContainsString('ipsec-secret="psk-cmd"', ScriptBuilder::customer($svc->fresh()));
+    }
 }
