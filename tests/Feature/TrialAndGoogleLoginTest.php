@@ -57,11 +57,35 @@ class TrialAndGoogleLoginTest extends TestCase
         $this->assertSame(1, Invoice::count());
     }
 
-    public function test_trial_requires_phone(): void
+    public function test_trial_asks_phone_inline_and_activates(): void
     {
         $user = User::factory()->create(['phone' => null]);
-        $this->actingAs($user)->post(route('order.store', $this->trialPlan()), ['agree' => '1'])->assertSessionHasErrors('plan');
+        $plan = $this->trialPlan();
+        $this->actingAs($user)->get(route('order.create', $plan))->assertOk()->assertSee('Nomor WhatsApp')->assertSee('Aktifkan trial gratis');
+        $this->actingAs($user)->post(route('order.store', $plan), ['agree' => '1'])->assertSessionHasErrors('phone');
         $this->assertSame(0, Invoice::count());
+
+        $this->actingAs($user)->post(route('order.store', $plan), ['agree' => '1', 'phone' => '081234567890'])->assertRedirect();
+        $this->assertSame('081234567890', $user->fresh()->phone);
+        $this->assertSame('paid', Invoice::firstOrFail()->status);
+
+        // sudah dipakai: tombol trial hilang dan halaman trial diarahkan ke paket berbayar
+        $this->actingAs($user)->get(route('order.create', $plan))->assertRedirect();
+        $this->actingAs($user)->get('/dashboard')->assertOk()->assertDontSee('Mulai trial gratis');
+    }
+
+    public function test_guest_trial_flow_returns_to_trial_after_google_login(): void
+    {
+        $plan = $this->trialPlan();
+        $this->get(route('order.create', $plan))->assertRedirect('/login');
+        $this->fakeGoogle('g-9', 'trial@example.com');
+        $this->get('/auth/google/callback')->assertRedirect(route('order.create', $plan));
+    }
+
+    public function test_products_page_shows_monthly_price_not_yearly_equivalent(): void
+    {
+        $this->get('/produk')->assertOk()->assertSee('8.000')->assertDontSee('6.250');
+        $this->get('/produk/vpn-remote')->assertOk()->assertSee('setara')->assertDontSee('Aktif otomatis setelah bayar');
     }
 
     private function fakeGoogle(string $id, string $email, bool $verified = true): void
@@ -77,7 +101,7 @@ class TrialAndGoogleLoginTest extends TestCase
     public function test_google_login_creates_user_and_asks_phone(): void
     {
         $this->fakeGoogle('g-1', 'Baru@Example.com');
-        $this->get('/auth/google/callback')->assertRedirect(route('profile.edit'));
+        $this->get('/auth/google/callback')->assertRedirect(route('dashboard'));
 
         $user = User::where('email', 'baru@example.com')->firstOrFail();
         $this->assertSame('g-1', $user->google_id);

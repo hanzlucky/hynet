@@ -1,6 +1,14 @@
 <?php
 
 return [
+    // Poin jualan di kartu paket per tipe produk. Ubah sesuai promo.
+    'plan_highlights' => [
+        'vpn_remote' => ['Remote Winbox/OLT/ONT dari mana saja', 'Akun langsung jadi, script tinggal tempel', 'Support teknisi via WhatsApp'],
+        'vpn_speedtest' => ['Uji kecepatan & latensi dari node Jakarta', 'Akun langsung jadi, script tinggal tempel', 'Support teknisi via WhatsApp'],
+        'ip_public' => ['IP statis dedicated, khusus untuk Anda', 'Cocok untuk server, CCTV, dan remote', 'Support teknisi via WhatsApp'],
+        'genieacs' => ['Kelola ONT pelanggan dari satu dashboard', 'Tanpa repot urus server sendiri', 'Dibantu setup TR-069 ONT'],
+        'default' => ['Support teknisi via WhatsApp'],
+    ],
     'brand' => env('HYNET_BRAND', 'Hynet'),
     'support_email' => env('HYNET_SUPPORT_EMAIL', 'support@hynet.my.id'),
     'support_whatsapp' => env('HYNET_SUPPORT_WHATSAPP'), // contoh: 62812xxxx

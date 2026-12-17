@@ -12,22 +12,22 @@
             @endif
             <p class="{{ $plan->original_price ? '' : 'mt-2' }} text-3xl font-bold text-slate-900 dark:text-white"><x-rupiah :value="$plan->price"/></p>
             <p class="mt-1 text-sm text-slate-500">
-                <x-rupiah :value="$plan->monthlyPrice()"/>/bulan
+                @if($plan->duration_months > 1)setara <x-rupiah :value="$plan->monthlyPrice()"/>/bulan @else per bulan @endif
                 @if($plan->savingPercent())<span class="ml-1 rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">hemat {{ $plan->savingPercent() }}%</span>@endif
             </p>
-            @if($plan->specs)
-                <ul class="mt-4 space-y-2 text-sm">
-                    @foreach($plan->specs as $k => $v)
-                        <li class="flex gap-2"><x-ui-icon name="check" class="h-4 w-4 shrink-0 text-brand-600"/> <span>{{ is_string($k) ? $k.': ' : '' }}{{ $v }}</span></li>
-                    @endforeach
-                    <li class="flex gap-2"><x-ui-icon name="check" class="h-4 w-4 shrink-0 text-brand-600"/> <span>Aktif otomatis setelah bayar</span></li>
-                </ul>
-            @endif
+            <ul class="mt-4 space-y-2 text-sm">
+                @foreach($plan->specs ?? [] as $k => $v)
+                    <li class="flex gap-2"><x-ui-icon name="check" class="h-4 w-4 shrink-0 text-brand-600"/> <span>{{ is_string($k) ? $k.': ' : '' }}{{ $v }}</span></li>
+                @endforeach
+                @foreach($product->highlights() as $h)
+                    <li class="flex gap-2"><x-ui-icon name="check" class="h-4 w-4 shrink-0 text-brand-600"/> <span>{{ $h }}</span></li>
+                @endforeach
+            </ul>
             <a href="{{ route('order.create', $plan) }}" class="{{ $best ? 'btn-primary' : 'btn-secondary' }} mt-auto pt-2.5 !mt-6">Pilih paket</a>
         </div>
     @endforeach
 </div>
-@if($trial = $product->trialPlan())
+@if(($trial = $product->trialPlan()) && ! $product->trialUsedBy(auth()->user()))
     <div class="mt-6 flex flex-col items-start justify-between gap-4 rounded-2xl border border-dashed border-brand-300 bg-brand-50/60 p-5 sm:flex-row sm:items-center dark:border-brand-500/40 dark:bg-brand-500/5">
         <div>
             <p class="font-semibold text-slate-900 dark:text-white">Coba gratis {{ $trial->duration_days }} hari</p>

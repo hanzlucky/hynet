@@ -67,8 +67,7 @@ class GoogleAuthController extends Controller
         Auth::login($user, remember: true);
         $request->session()->regenerate();
 
-        return blank($user->phone)
-            ? redirect()->route('profile.edit')->with('status', 'Selamat datang! Lengkapi nomor WhatsApp Anda agar kami bisa mengirim info layanan.')
-            : redirect()->intended(route('dashboard'));
+        // Kembali ke halaman yang dituju (mis. order trial). Nomor WhatsApp diminta di form trial / banner dashboard.
+        return redirect()->intended(route('dashboard'));
     }
 }

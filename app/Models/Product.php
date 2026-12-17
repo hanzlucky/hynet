@@ -32,6 +32,19 @@ class Product extends Model
         return $this->plans()->where('is_active', true)->where('is_trial', false);
     }
 
+    /** Highlight singkat untuk kartu paket, per tipe produk (lihat config/hynet.php). */
+    public function highlights(): array
+    {
+        return config('hynet.plan_highlights.'.$this->type, config('hynet.plan_highlights.default', []));
+    }
+
+    public function trialUsedBy(?User $user): bool
+    {
+        return $user !== null && Invoice::where('user_id', $user->id)
+            ->whereHas('plan', fn ($q) => $q->where('product_id', $this->id)->where('is_trial', true))
+            ->whereIn('status', ['unpaid', 'paid'])->exists();
+    }
+
     public function trialPlan(): ?Plan
     {
         return $this->plans()->where('is_active', true)->where('is_trial', true)->first();
@@ -51,6 +64,10 @@ class Product extends Model
     {
         $plans = $this->activePlans;
 
-        return $plans->isEmpty() ? null : (int) $plans->min(fn (Plan $p) => $p->monthlyPrice());
+        // Harga "mulai" = paket durasi terpendek (biasanya 1 bulan), bukan setara-bulanan paket 12 bulan,
+        // supaya angka yang dilihat pelanggan sama dengan yang dibayar.
+        $shortest = $plans->sortBy(fn (Plan $p) => [$p->duration_months, $p->price])->first();
+
+        return $shortest ? $shortest->monthlyPrice() : null;
     }
 }

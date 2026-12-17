@@ -25,10 +25,7 @@ class BillingService
             abort_if($plan->is_trial, 422, 'Paket trial tidak bisa dipakai untuk perpanjangan.');
         }
         if ($plan->is_trial) {
-            $used = Invoice::where('user_id', $user->id)
-                ->whereHas('plan', fn ($q) => $q->where('product_id', $plan->product_id)->where('is_trial', true))
-                ->whereIn('status', ['unpaid', 'paid'])->exists();
-            if ($used) {
+            if ($plan->product->trialUsedBy($user)) {
                 throw ValidationException::withMessages(['plan' => 'Trial hanya bisa dipakai satu kali per akun.']);
             }
             if (blank($user->phone)) {
