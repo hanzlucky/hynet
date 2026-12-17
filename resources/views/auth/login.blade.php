@@ -2,6 +2,7 @@
 @php($subtitle = 'Kelola layanan VPN, IP Public, dan ACS Anda.')
 @extends('layouts.auth')
 @section('content')
+@include('partials.google-button', ['label' => 'Masuk dengan Google'])
 <form method="POST" action="{{ route('login') }}" class="space-y-4">
     @csrf
     <div>

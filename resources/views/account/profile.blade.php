@@ -19,10 +19,13 @@
     </form>
     <form method="POST" action="{{ route('user-password.update') }}" class="card space-y-4 p-6">
         @csrf @method('PUT')
-        <h2 class="text-lg font-semibold">Ganti password</h2>
+        <h2 class="text-lg font-semibold">{{ $user->password ? 'Ganti password' : 'Buat password' }}</h2>
+        @unless($user->password)<p class="text-sm text-slate-500">Akun Anda masuk lewat Google. Buat password jika ingin bisa masuk juga dengan email.</p>@endunless
         @if(session('status') === 'password-updated')<p class="text-sm text-emerald-600">Password diperbarui.</p>@endif
+        @if($user->password)
         <div><label class="label">Password saat ini</label><input class="input" type="password" name="current_password" required autocomplete="current-password">
             @error('current_password', 'updatePassword')<p class="error">{{ $message }}</p>@enderror</div>
+        @endif
         <div><label class="label">Password baru</label><input class="input" type="password" name="password" required autocomplete="new-password">
             @error('password', 'updatePassword')<p class="error">{{ $message }}</p>@enderror</div>
         <div><label class="label">Ulangi password baru</label><input class="input" type="password" name="password_confirmation" required></div>

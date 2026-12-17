@@ -6,6 +6,7 @@ use App\Http\Controllers\Account\OrderController;
 use App\Http\Controllers\Account\ProfileController;
 use App\Http\Controllers\Account\ServiceController;
 use App\Http\Controllers\Account\TicketController;
+use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\WebhookController;
 use Illuminate\Support\Facades\Route;
@@ -21,6 +22,12 @@ Route::post('/kontak', [PageController::class, 'sendContact'])->middleware('thro
 Route::get('/syarat-ketentuan', [PageController::class, 'terms'])->name('terms');
 Route::get('/kebijakan-privasi', [PageController::class, 'privacy'])->name('privacy');
 Route::get('/kebijakan-refund', [PageController::class, 'refund'])->name('refund');
+
+// Login dengan Google
+Route::middleware(['guest', 'throttle:20,1'])->group(function () {
+    Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])->name('auth.google');
+    Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
+});
 
 // Webhook payment gateway (tanpa CSRF, diverifikasi signature)
 Route::post('/webhooks/{gateway}', WebhookController::class)

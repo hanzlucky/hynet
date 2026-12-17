@@ -71,6 +71,7 @@ class ServiceController extends Controller
         $plan = Plan::where('product_id', $service->product_id)->where('is_active', true)->findOrFail($data['plan_id']);
 
         $invoice = $billing->createInvoice($request->user(), $plan, $data['coupon'] ?? null, $service);
+        $billing->settleIfFree($invoice);
 
         return redirect()->route('invoices.show', $invoice);
     }

@@ -2,6 +2,7 @@
 @php($subtitle = 'Daftar sekali, order layanan kapan saja.')
 @extends('layouts.auth')
 @section('content')
+@include('partials.google-button', ['label' => 'Daftar dengan Google'])
 <form method="POST" action="{{ route('register') }}" class="space-y-4">
     @csrf
     <div>

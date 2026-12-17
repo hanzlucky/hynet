@@ -44,7 +44,7 @@ $nav = [
             </div>
         </header>
         <main class="flex-1 p-4 sm:p-6 lg:p-8">
-            @if (session('status'))
+            @if (session('status') && ! in_array(session('status'), ['profile-information-updated', 'password-updated']))
                 <div class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">{{ session('status') }}</div>
             @endif
             @if ($errors->any())

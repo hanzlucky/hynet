@@ -21,9 +21,9 @@ class User extends Authenticatable implements FilamentUser
 
     protected $attributes = ['role' => self::ROLE_CUSTOMER, 'is_active' => true];
 
-    protected $fillable = ['name', 'email', 'password', 'phone', 'company'];
+    protected $fillable = ['name', 'email', 'password', 'phone', 'company', 'google_id', 'avatar_url'];
 
-    protected $hidden = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'];
+    protected $hidden = ['google_id', 'password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'];
 
     protected function casts(): array
     {

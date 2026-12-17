@@ -23,6 +23,7 @@
             <label class="label" for="coupon">Kode kupon <span class="text-slate-400">(opsional)</span></label>
             <input class="input" id="coupon" name="coupon" value="{{ old('coupon') }}">
             @error('coupon')<p class="error">{{ $message }}</p>@enderror
+            @error('plan')<p class="error">{{ $message }}</p>@enderror
         </div>
         <div class="rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-800/50">
             <div class="flex justify-between"><span>{{ $plan->product->name }} · {{ $plan->durationLabel() }}</span><span><x-rupiah :value="$plan->price"/></span></div>
@@ -30,7 +31,7 @@
             <p class="mt-1 text-xs text-slate-500">Potongan kupon dihitung di invoice.</p>
         </div>
         <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="agree" value="1" class="mt-0.5" required> <span>Saya menyetujui <a href="{{ route('terms') }}" target="_blank" class="text-brand-600 underline">Syarat & Ketentuan</a> dan <a href="{{ route('refund') }}" target="_blank" class="text-brand-600 underline">Kebijakan Refund</a>.</span></label>
-        <button class="btn-primary w-full py-3">Buat invoice</button>
+        <button class="btn-primary w-full py-3">{{ $plan->is_trial ? "Aktifkan trial gratis" : "Buat invoice" }}</button>
     </form>
 </div>
 @endsection

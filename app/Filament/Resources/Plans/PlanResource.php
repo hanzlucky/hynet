@@ -42,9 +42,13 @@ class PlanResource extends Resource
                     ->required(),
                 TextInput::make('name')
                     ->required(),
-                Select::make('duration_months')->label('Durasi')
-                    ->options(\App\Models\Plan::DURATIONS)
-                    ->required(),
+                Select::make('duration_months')->label('Durasi (bulan)')
+                    ->options([0 => 'Harian / trial'] + \App\Models\Plan::DURATIONS)
+                    ->default(1)->required(),
+                TextInput::make('duration_days')->label('Tambahan hari')->numeric()->minValue(0)
+                    ->helperText('Untuk trial isi Durasi = Harian dan hari = 3'),
+                Toggle::make('is_trial')->label('Paket trial (sekali per akun, boleh Rp0)'),
+                TextInput::make('badge')->label('Label kartu (mis. Terlaris)')->maxLength(40),
                 TextInput::make('price')
                     ->required()
                     ->numeric()

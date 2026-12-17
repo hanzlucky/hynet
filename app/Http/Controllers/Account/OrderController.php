@@ -24,6 +24,7 @@ class OrderController extends Controller
         ], ['agree.accepted' => 'Anda harus menyetujui Syarat & Ketentuan.']);
 
         $invoice = $billing->createInvoice($request->user(), $plan, $data['coupon'] ?? null);
+        $billing->settleIfFree($invoice);
 
         return redirect()->route('invoices.show', $invoice);
     }

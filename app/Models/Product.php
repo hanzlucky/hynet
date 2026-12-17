@@ -29,7 +29,12 @@ class Product extends Model
 
     public function activePlans(): HasMany
     {
-        return $this->plans()->where('is_active', true);
+        return $this->plans()->where('is_active', true)->where('is_trial', false);
+    }
+
+    public function trialPlan(): ?Plan
+    {
+        return $this->plans()->where('is_active', true)->where('is_trial', true)->first();
     }
 
     public function scopeActive(Builder $q): Builder

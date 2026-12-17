@@ -22,10 +22,11 @@ class UpdateUserPassword implements UpdatesUserPasswords
     public function update(User $user, array $input): void
     {
         Validator::make($input, [
-            'current_password' => ['required', 'string', 'current_password:web'],
+            // Akun yang dibuat lewat Google belum punya password: boleh membuat password pertama.
+            'current_password' => $user->password ? ['required', 'string', 'current_password:web'] : ['nullable'],
             'password' => $this->passwordRules(),
         ], [
-            'current_password.current_password' => __('The provided password does not match your current password.'),
+            'current_password.current_password' => 'Password saat ini salah.',
         ])->validateWithBag('updatePassword');
 
         $user->forceFill([

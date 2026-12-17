@@ -80,7 +80,7 @@ class PaymentService
                 $base = $service->expires_at && $service->expires_at->isFuture() ? $service->expires_at : now();
                 $service->update([
                     'plan_id' => $plan->id,
-                    'expires_at' => $base->copy()->addMonthsNoOverflow($plan->duration_months),
+                    'expires_at' => $plan->extend($base),
                     'last_reminder_days' => null,
                 ]);
             } else {
@@ -91,7 +91,7 @@ class PaymentService
                     'status' => 'provisioning',
                     'provisioning_status' => 'queued',
                     'starts_at' => now(),
-                    'expires_at' => now()->addMonthsNoOverflow($plan->duration_months),
+                    'expires_at' => $plan->extend(now()),
                 ]);
                 $locked->update(['service_id' => $service->id]);
             }

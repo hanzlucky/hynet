@@ -1,6 +1,12 @@
 @php($title = 'Dashboard')
 @extends('layouts.account')
 @section('content')
+@if(blank(auth()->user()->phone))
+    <div class="mb-4 flex flex-col gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-900 sm:flex-row sm:items-center sm:justify-between dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
+        <span>Lengkapi nomor WhatsApp Anda untuk menerima info layanan dan memakai trial gratis.</span>
+        <a href="{{ route('profile.edit') }}" class="btn-primary !py-1.5">Lengkapi profil</a>
+    </div>
+@endif
 @foreach($expiring as $s)
     <div class="mb-4 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
         <span class="flex items-center gap-2"><x-ui-icon name="bell" class="h-4 w-4"/> {{ $s->product->name }} #{{ $s->id }} berakhir {{ $s->daysLeft() <= 0 ? 'hari ini' : 'dalam '.$s->daysLeft().' hari' }} ({{ $s->expires_at->translatedFormat('d M Y') }}).</span>

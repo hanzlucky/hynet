@@ -188,11 +188,39 @@ Setelah akun production Midtrans disetujui: ganti kunci ke production, set `MIDT
 
 Isi `MAIL_*` di `.env` dengan SMTP penyedia Anda (Brevo, Mailgun, Amazon SES, dsb.), ganti `MAIL_MAILER=smtp`, lalu `artisan optimize`. Sebelum diisi, email hanya ditulis ke log (`storage/logs`).
 
-## 12. Update ke versi terbaru
+## 12. Login dengan Google (opsional)
+
+Tombol "Masuk dengan Google" baru muncul setelah kunci Google diisi. Client secret hanya diisi di `.env` CT, jangan dikirim lewat chat.
+
+1. Buka [Google Cloud Console](https://console.cloud.google.com/), buat project baru (misalnya `hynet`).
+2. **APIs & Services → OAuth consent screen**: pilih *External*, isi nama aplikasi `Hynet`, email support, logo (opsional), domain `hynet.my.id`, serta link kebijakan privasi `https://hynet.my.id/kebijakan-privasi` dan syarat `https://hynet.my.id/syarat-ketentuan`. Scope cukup `email`, `profile`, `openid`. Lalu tekan **Publish app** agar semua akun Google bisa login (scope dasar ini tidak perlu verifikasi Google).
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID**: tipe *Web application*.
+   - Authorized JavaScript origins: `https://hynet.my.id`
+   - Authorized redirect URIs: `https://hynet.my.id/auth/google/callback`
+4. Salin Client ID dan Client secret ke `.env` di CT:
+   ```bash
+   nano /var/www/hynet/.env
+   # GOOGLE_CLIENT_ID=...apps.googleusercontent.com
+   # GOOGLE_CLIENT_SECRET=...
+   sudo -u hynet php /var/www/hynet/artisan optimize
+   ```
+5. Uji di jendela incognito: `https://hynet.my.id/login` → Masuk dengan Google. Pelanggan baru diarahkan ke Profil untuk mengisi nomor WhatsApp.
+
+Akun lama dengan email yang sama otomatis tertaut ke Google. Pelanggan Google bisa membuat password sendiri di menu Profil.
+
+## 13. Update ke versi terbaru
 
 ```bash
 bash /var/www/hynet/deploy/update.sh
 ```
+
+**Satu kali setelah update 18 Des 2026 (harga baru + trial):** jalankan seeder agar harga, paket trial 3 hari, dan kupon `HYNETBARU` masuk:
+
+```bash
+sudo -u hynet php /var/www/hynet/artisan db:seed --force
+```
+
+Perhatian: seeder menimpa harga produk bawaan. Kalau setelah ini Anda mengubah harga lewat admin, jangan jalankan seeder lagi.
 
 ## Aktivasi otomatis ke CHR (VPN Remote)
 

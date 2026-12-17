@@ -22,6 +22,18 @@ class BillingService
         if ($renewing) {
             abort_unless($renewing->user_id === $user->id && $renewing->product_id === $plan->product_id, 403);
             abort_if($renewing->status === 'terminated', 422, 'Layanan sudah dihentikan, silakan order baru.');
+            abort_if($plan->is_trial, 422, 'Paket trial tidak bisa dipakai untuk perpanjangan.');
+        }
+        if ($plan->is_trial) {
+            $used = Invoice::where('user_id', $user->id)
+                ->whereHas('plan', fn ($q) => $q->where('product_id', $plan->product_id)->where('is_trial', true))
+                ->whereIn('status', ['unpaid', 'paid'])->exists();
+            if ($used) {
+                throw ValidationException::withMessages(['plan' => 'Trial hanya bisa dipakai satu kali per akun.']);
+            }
+            if (blank($user->phone)) {
+                throw ValidationException::withMessages(['plan' => 'Lengkapi nomor WhatsApp di profil sebelum memakai trial.']);
+            }
         }
 
         return DB::transaction(function () use ($user, $plan, $couponCode, $renewing) {
@@ -38,7 +50,7 @@ class BillingService
             }
 
             $total = max(0, $subtotal - $discount);
-            abort_if($total < 1000, 422, 'Total pembayaran minimal Rp1.000.');
+            abort_if($total > 0 && $total < 1000, 422, 'Total pembayaran minimal Rp1.000.');
 
             $invoice = Invoice::create([
                 'number' => Invoice::generateNumber(),
@@ -59,6 +71,16 @@ class BillingService
 
             return $invoice;
         });
+    }
+
+    /** Invoice Rp0 (trial / kupon 100%) langsung lunas tanpa payment gateway. */
+    public function settleIfFree(Invoice $invoice): bool
+    {
+        if ($invoice->total !== 0 || $invoice->status !== 'unpaid') {
+            return false;
+        }
+
+        return app(PaymentService::class)->markPaid($invoice, 'free', 'free-'.$invoice->number);
     }
 
     /** Membuat (atau memakai ulang) tagihan QRIS / tautan bayar di gateway. */
