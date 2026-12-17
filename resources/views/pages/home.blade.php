@@ -24,7 +24,7 @@
     user="hyn00012abc" password="••••••••" use-ipsec=yes disabled=no
 /ip firewall nat add chain=dstnat in-interface=hynet-remote dst-port=20001 \
     action=dst-nat to-addresses=192.168.100.2 to-ports=80 comment="hynet OLT"
-<span class="text-emerald-400">✓ Remote Winbox: vpn-jkt.hynet.my.id:20000   OLT: http://vpn-jkt.hynet.my.id:20001</span></pre>
+<span class="text-emerald-400">✓ Remote Winbox: remote.hynet.my.id:20000   OLT: http://remote.hynet.my.id:20001</span></pre>
         </div>
     </div>
 </section>

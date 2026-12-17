@@ -23,6 +23,12 @@ class ScriptBuilder
         return $s->config['server'] ?? $s->node?->public_host ?? 'vpn-jkt.hynet.my.id';
     }
 
+    /** Hostname untuk alamat remote pelanggan, mis. remote.hynet.my.id:20001 */
+    public static function remoteHost(Service $s): string
+    {
+        return $s->node?->remote_host ?: config('hynet.provisioning.remote_host', 'remote.hynet.my.id');
+    }
+
     public static function localAddress(Service $s): string
     {
         return $s->node?->vpn_local_address ?: '10.100.0.1';
@@ -32,7 +38,7 @@ class ScriptBuilder
     public static function accessList(Service $s): array
     {
         return $s->remotePorts->map(function ($p) use ($s) {
-            $host = self::server($s).':'.$p->public_port;
+            $host = self::remoteHost($s).':'.$p->public_port;
             $isWeb = in_array($p->target_port, [80, 443, 8080, 8443], true);
             $scheme = $p->target_port === 443 || $p->target_port === 8443 ? 'https://' : 'http://';
 
@@ -82,6 +88,13 @@ class ScriptBuilder
                     .' action=dst-nat to-addresses='.$p->target_host.' to-ports='.$p->target_port.' '.$c;
                 $lines[] = '/ip firewall nat add chain=srcnat src-address='.self::localAddress($s).' dst-address='.$p->target_host
                     .' protocol=tcp dst-port='.$p->target_port.' action=masquerade '.$c;
+            }
+        }
+
+        $lines[] = '# Alamat remote Anda:';
+        foreach (self::accessList($s) as $a) {
+            if ($a['ready']) {
+                $lines[] = '#   '.$a['label'].': '.$a['address'];
             }
         }
 

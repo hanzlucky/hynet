@@ -120,7 +120,7 @@ class VpnRemoteProvisioningTest extends TestCase
 
         $this->assertStringContainsString('sstp-client add', ScriptBuilder::customer($svc->fresh(), 'sstp'));
 
-        $this->actingAs($user)->get(route('services.show', $svc))->assertOk()->assertSee('Script untuk router MikroTik Anda')->assertSee('vpn-jkt.hynet.my.id:20000');
+        $this->actingAs($user)->get(route('services.show', $svc))->assertOk()->assertSee('Script untuk router MikroTik Anda')->assertSee('remote.hynet.my.id:20000');
     }
 
     public function test_manual_mode_still_allocates_and_shows_chr_script(): void
@@ -133,5 +133,31 @@ class VpnRemoteProvisioningTest extends TestCase
         $this->assertCount(5, $svc->remotePorts);
         $this->assertStringContainsString('/ppp secret add name="'.$svc->username.'"', ScriptBuilder::chr($svc));
         $this->assertEmpty($this->ros->items('/ppp/secret'));
+    }
+
+    public function test_remote_address_uses_configurable_remote_host(): void
+    {
+        $svc = $this->buyVpnRemote(User::factory()->create(['phone' => '081234567890']))->fresh(['remotePorts', 'node']);
+        $winbox = ScriptBuilder::accessList($svc)[0]['address'];
+        $this->assertSame('remote.hynet.my.id:20000', $winbox);
+        $this->assertStringContainsString('connect-to=vpn-jkt.hynet.my.id', ScriptBuilder::customer($svc));
+        $this->assertStringContainsString('# Alamat remote Anda:', ScriptBuilder::customer($svc));
+
+        $svc->node->update(['remote_host' => 'remote1.hynet.my.id']);
+        $this->assertSame('remote1.hynet.my.id:20000', ScriptBuilder::accessList($svc->fresh(['remotePorts', 'node']))[0]['address']);
+        $this->actingAs($svc->user)->get(route('services.show', $svc))->assertOk()->assertSee('remote1.hynet.my.id:20000');
+    }
+
+    public function test_chr_check_reports_missing_prerequisites_and_success(): void
+    {
+        \App\Models\Node::all()->each->update(['api_username' => 'hynet-api', 'api_password' => 'x']);
+        $this->artisan('hynet:chr-check')->expectsOutputToContain('[BELUM]')->assertFailed();
+
+        $this->ros->tables['/ppp/profile'] = [
+            '*a' => ['.id' => '*a', 'name' => 'hynet-remote'],
+            '*b' => ['.id' => '*b', 'name' => 'hynet-speedtest'],
+        ];
+        $this->ros->tables['/ip/firewall/nat']['*c'] = ['.id' => '*c', 'comment' => 'hynet: remote via tunnel'];
+        $this->artisan('hynet:chr-check')->expectsOutputToContain('Siap untuk PROVISIONING_DRIVER=routeros')->assertSuccessful();
     }
 }

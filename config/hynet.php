@@ -26,6 +26,8 @@ return [
     'provisioning' => [
         // manual = admin mengisi konfigurasi; routeros = otomatis ke CHR via API-SSL
         'driver' => env('PROVISIONING_DRIVER', 'manual'),
+        // Hostname default alamat remote pelanggan (bisa diubah per node di admin)
+        'remote_host' => env('HYNET_REMOTE_HOST', 'remote.hynet.my.id'),
         'username_prefix' => env('VPN_USERNAME_PREFIX', 'hyn'),
         // Port remote bawaan untuk VPN Remote. target_host 'router' = router pelanggan; '' = IP diisi pelanggan.
         'default_remote_ports' => [

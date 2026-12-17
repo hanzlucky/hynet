@@ -6,8 +6,8 @@
 <h2>3. Remote dari mana saja</h2>
 <p>Gunakan alamat di tabel <em>Alamat remote</em>, contoh:</p>
 <ul>
-    <li>Winbox: <code>vpn-jkt.hynet.my.id:20000</code></li>
-    <li>Web OLT: <code>http://vpn-jkt.hynet.my.id:20001</code></li>
+    <li>Winbox: <code>remote.hynet.my.id:20000</code></li>
+    <li>Web OLT: <code>http://remote.hynet.my.id:20001</code></li>
 </ul>
 <h2>Cek koneksi</h2>
 <pre>/interface print where name=hynet-remote

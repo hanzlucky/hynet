@@ -226,21 +226,59 @@ Perhatian: seeder menimpa harga produk bawaan. Kalau setelah ini Anda mengubah h
 
 Tanpa langkah ini sistem berjalan dalam mode **manual**: setelah lunas, sistem tetap menyiapkan username, password, IP tunnel (`10.100.0.x`), dan 5 port remote, lalu admin menjalankan **Script CHR** (admin → Layanan → menu ⋮) dan menekan **Tandai aktif**.
 
-Untuk mode **otomatis** (buat akun, port forward, isolir saat expired, aktif kembali saat perpanjang):
+Untuk mode **otomatis** (buat akun, port forward, isolir saat expired, aktif kembali saat perpanjang), jalankan sendiri langkah berikut. Website tidak butuh akses SSH ke CHR: ia hanya memakai user API khusus `hynet-api` dengan hak minimum, lewat API-SSL dari IP CT `10.66.15.2` saja. Password user ini Anda ketik sendiri di CHR dan di admin, tidak pernah lewat chat.
 
-1. **Tinjau** `deploy/chr/setup-hynet.rsc`, sesuaikan nilai `<...>`, backup CHR (`/export file=sebelum-hynet`), lalu jalankan bagian per bagian di terminal CHR. Script ini tidak mengubah profile default atau akun pengguna lama.
-2. Di terminal CHR, buat user API sendiri (password acak, jangan dikirim lewat chat):
+### A. DNS di Cloudflare (abu-abu / DNS only)
+
+Tambahkan dua A record ke IP CHR `157.15.66.253`, **Proxy status: DNS only** (awan abu-abu). Proxy Cloudflare (awan oranye) tidak bisa meneruskan port 20000-an, L2TP, atau Winbox.
+
+| Type | Name | Content | Proxy |
+|---|---|---|---|
+| A | `vpn-jkt` | `157.15.66.253` | DNS only |
+| A | `remote` | `157.15.66.253` | DNS only |
+
+Hasilnya pelanggan connect VPN ke `vpn-jkt.hynet.my.id` dan membuka perangkatnya lewat `remote.hynet.my.id:<port>` (contoh Winbox `remote.hynet.my.id:20001`, OLT `http://remote.hynet.my.id:20002`). Nama subdomain bebas (mis. `remote1`): ubah di admin → Node → *Host alamat remote*, atau default global lewat `HYNET_REMOTE_HOST` di `.env`. Kalau nanti ada CHR kedua, buat `remote2` dan isi di node-nya.
+
+### B. Siapkan CHR (sekali saja)
+
+1. Backup dulu di terminal CHR: `/export file=sebelum-hynet` dan `/system backup save name=sebelum-hynet`.
+2. Buka `deploy/chr/setup-hynet.rsc`, ganti `<IPSEC_SECRET>` dan `<INTERFACE_WAN>`, lalu tempel **bagian per bagian** (1 sampai 7) di New Terminal Winbox. Script hanya menambah objek ber-comment `hynet` dan tidak mengubah profile default atau akun pengguna lama.
+3. Buat user API (ketik sendiri, password acak minimal 24 karakter):
    ```routeros
    /user add name=hynet-api group=hynet-api address=10.66.15.2/32 password=<PASSWORD_ACAK>
    ```
-3. Admin Hynet → **Infrastruktur → Node → JKT-01**: isi IP API (IP CHR di jaringan server, mis. `10.66.15.1`), user & password API, IPsec secret, IP publik `157.15.66.253`, pool `10.100.0.0/16`, IP tunnel CHR `10.100.0.1`.
-4. Di CT: set `PROVISIONING_DRIVER=routeros` di `.env`, lalu
-   ```bash
-   sudo -u hynet php /var/www/hynet/artisan optimize && systemctl restart hynet-queue
-   ```
-5. Uji dengan satu order: akun muncul di `/ppp secret print where comment~"hynet"` dan port di `/ip firewall nat print where comment~"hynet:svc"`.
+4. Pastikan port API tidak terbuka ke internet: `/ip service print` harus menunjukkan `api-ssl` dengan address `10.66.15.2/32`, dan tidak ada NAT publik ke port 8728/8729.
 
-Pelanggan cukup menempel script dari halaman layanan ke router mereka. Remote: Winbox `vpn-jkt.hynet.my.id:<port>`, web OLT/ONT `http://vpn-jkt.hynet.my.id:<port>`.
+### C. Isi node di admin Hynet
+
+Admin → **Infrastruktur → Node → JKT-01**:
+- Host server VPN: `vpn-jkt.hynet.my.id`
+- Host alamat remote: `remote.hynet.my.id`
+- IP publik CHR: `157.15.66.253`
+- IP API: IP CHR di jaringan server (mis. `10.66.15.1`), port `8729`, API-SSL aktif
+- User API `hynet-api` dan password dari langkah B3 (tersimpan terenkripsi)
+- IPsec secret: sama dengan langkah B2
+- Pool `10.100.0.0/16`, IP CHR di tunnel `10.100.0.1`
+
+### D. Uji koneksi lalu nyalakan otomatisasi (di CT)
+
+```bash
+# 1. Uji koneksi. Hanya membaca, tidak mengubah apa pun di CHR.
+sudo -u hynet php /var/www/hynet/artisan hynet:chr-check
+# Harus muncul "Terhubung ke ..." dan semua baris [OK].
+
+# 2. Nyalakan mode otomatis
+sudo sed -i 's/^PROVISIONING_DRIVER=.*/PROVISIONING_DRIVER=routeros/' /var/www/hynet/.env
+grep -q '^PROVISIONING_DRIVER=' /var/www/hynet/.env || echo 'PROVISIONING_DRIVER=routeros' | sudo tee -a /var/www/hynet/.env
+sudo -u hynet php /var/www/hynet/artisan optimize && sudo systemctl restart hynet-queue
+```
+
+### E. Uji satu order
+
+1. Login sebagai pelanggan uji, aktifkan **Trial VPN Remote 3 hari** (tanpa bayar).
+2. Di CHR: `/ppp secret print where comment~"hynet"` dan `/ip firewall nat print where comment~"hynet:svc"` harus berisi akun dan 5 port baru.
+3. Tempel script dari halaman layanan ke MikroTik uji, lalu buka `remote.hynet.my.id:<port Winbox>` dari Winbox.
+4. Untuk mematikan otomatisasi kapan saja: ubah lagi ke `PROVISIONING_DRIVER=manual`, lalu `artisan optimize` dan restart `hynet-queue`.
 
 ## Daftar uji setelah deploy
 

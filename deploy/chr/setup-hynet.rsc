@@ -1,7 +1,9 @@
 # =====================================================================
 # Setup awal CHR untuk Hynet (RouterOS v6.49 / v7)
 # TINJAU DULU sebelum dijalankan. Jalankan /export file=sebelum-hynet sebagai backup.
-# Ganti nilai yang ditandai <...>. Script ini TIDAK membuat akun pelanggan;
+# Ganti nilai yang ditandai <...>. Script ini hanya MENAMBAH objek ber-comment "hynet".
+# DNS (Cloudflare, DNS only/awan abu-abu): vpn-jkt.hynet.my.id dan remote.hynet.my.id -> 157.15.66.253
+# Script ini TIDAK membuat akun pelanggan;
 # akun & port forward dibuat otomatis oleh website (atau manual via "Script CHR" di admin).
 # =====================================================================
 
@@ -59,7 +61,12 @@ add chain=input protocol=tcp dst-port=443 connection-state=new action=add-src-to
 # Isi user & password yang sama di admin Hynet > Node (tersimpan terenkripsi).
 
 # --- 7. API-SSL hanya dari CT website ---
-# /certificate add name=hynet-api-cert common-name=chr-api
-# /certificate sign hynet-api-cert
+# Lewati 2 baris certificate jika hynet-api-cert sudah ada (/certificate print). Sign butuh beberapa detik.
+/certificate add name=hynet-api-cert common-name=chr-api days-valid=3650 key-usage=tls-server
+/certificate sign hynet-api-cert
+# Cek dulu: /ip service print detail where name~"api"
+# Jika api-ssl SUDAH dipakai dari IP lain, jangan timpa address-nya: tambahkan 10.66.15.2/32 ke daftar yang ada,
+# mis. address=10.66.15.2/32,<IP_LAMA>. Jika belum dipakai, cukup baris ini:
 /ip service set api-ssl disabled=no port=8729 address=10.66.15.2/32 certificate=hynet-api-cert
-/ip service set api disabled=yes
+# API tanpa TLS (8728) tidak dibutuhkan website. Matikan HANYA jika tidak ada aplikasi lain yang memakainya:
+# /ip service set api disabled=yes

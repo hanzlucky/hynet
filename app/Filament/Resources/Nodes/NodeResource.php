@@ -38,7 +38,8 @@ class NodeResource extends Resource
         return $schema->components([
             TextInput::make('name')->required(),
             TextInput::make('location')->label('Lokasi'),
-            TextInput::make('public_host')->label('Host publik untuk pelanggan')->required()->helperText('mis. vpn-jkt.hynet.my.id'),
+            TextInput::make('public_host')->label('Host server VPN (connect-to)')->required()->helperText('mis. vpn-jkt.hynet.my.id. Wajib DNS only (awan abu-abu) di Cloudflare.'),
+            TextInput::make('remote_host')->label('Host alamat remote')->helperText('mis. remote.hynet.my.id. Buat A record ke IP publik CHR dengan DNS only (awan abu-abu).'),
             TextInput::make('public_ip')->label('IP publik CHR')->ip()->helperText('Dipakai untuk dst-nat port remote, mis. 157.15.66.253'),
             TextInput::make('api_host')->label('IP API (privat)')->required(),
             TextInput::make('api_port')->numeric()->default(8729)->required(),

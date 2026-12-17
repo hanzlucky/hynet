@@ -87,6 +87,7 @@ class DatabaseSeeder extends Seeder
         $defaults = [
             'location' => 'Jakarta',
             'public_host' => 'vpn-jkt.hynet.my.id',
+            'remote_host' => 'remote.hynet.my.id',
             'public_ip' => '157.15.66.253',
             'api_host' => '10.66.15.1',
             'api_port' => 8729,

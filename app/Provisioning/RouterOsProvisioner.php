@@ -35,6 +35,29 @@ class RouterOsProvisioner implements Provisioner
         ]);
     }
 
+    /**
+     * Uji koneksi API ke CHR tanpa mengubah apa pun (hanya print).
+     * Mengembalikan identity, versi, dan status prasyarat dari setup-hynet.rsc.
+     */
+    public function check(Node $node): array
+    {
+        $c = $this->client($node);
+        $identity = $c->query(new Query('/system/identity/print'))->read()[0]['name'] ?? '?';
+        $version = $c->query(new Query('/system/resource/print'))->read()[0]['version'] ?? '?';
+        $profiles = array_column($c->query(new Query('/ppp/profile/print'))->read(), 'name');
+        $nat = $c->query(new Query('/ip/firewall/nat/print'))->read();
+        $hasMasq = (bool) array_filter($nat, fn ($r) => ($r['comment'] ?? '') === 'hynet: remote via tunnel');
+
+        $checks = [];
+        foreach (['vpn_remote', 'vpn_speedtest'] as $type) {
+            $name = config('hynet.provisioning.profiles.'.$type);
+            $checks['PPP profile '.$name] = in_array($name, $profiles, true);
+        }
+        $checks['NAT masquerade 10.100.0.0/16 (hynet: remote via tunnel)'] = $hasMasq;
+
+        return ['identity' => $identity, 'version' => $version, 'checks' => $checks];
+    }
+
     private function find(ClientInterface $c, string $path, callable $filter): array
     {
         return array_values(array_filter($c->query(new Query($path.'/print'))->read(), $filter));
