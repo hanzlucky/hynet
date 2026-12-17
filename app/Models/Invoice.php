@@ -16,7 +16,7 @@ class Invoice extends Model
         'refunded' => 'Dikembalikan',
     ];
 
-    protected $fillable = ['number', 'user_id', 'plan_id', 'service_id', 'coupon_id', 'type', 'subtotal', 'discount', 'total', 'status', 'gateway', 'gateway_ref', 'payment_payload', 'due_at', 'paid_at'];
+    protected $fillable = ['number', 'user_id', 'plan_id', 'service_id', 'coupon_id', 'type', 'addon_ports', 'subtotal', 'discount', 'total', 'status', 'gateway', 'gateway_ref', 'payment_payload', 'due_at', 'paid_at'];
 
     protected function casts(): array
     {
@@ -27,6 +27,7 @@ class Invoice extends Model
             'subtotal' => 'integer',
             'discount' => 'integer',
             'total' => 'integer',
+            'addon_ports' => 'integer',
         ];
     }
 

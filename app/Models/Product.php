@@ -15,7 +15,7 @@ class Product extends Model
         'genieacs' => 'GenieACS Cloud',
     ];
 
-    protected $fillable = ['slug', 'name', 'type', 'tagline', 'description', 'features', 'icon', 'sort_order', 'is_active'];
+    protected $fillable = ['slug', 'name', 'type', 'tagline', 'description', 'features', 'icon', 'addon_port_price', 'sort_order', 'is_active'];
 
     protected function casts(): array
     {

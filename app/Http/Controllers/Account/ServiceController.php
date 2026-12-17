@@ -61,6 +61,17 @@ class ServiceController extends Controller
         return redirect()->route('services.show', $service)->with('status', 'Tujuan remote disimpan. Script di bawah sudah diperbarui, tempel ulang ke router Anda.');
     }
 
+    /** Beli port remote tambahan untuk layanan aktif (prorata sampai masa aktif berakhir). */
+    public function addPorts(Request $request, Service $service, BillingService $billing)
+    {
+        abort_unless($service->user_id === $request->user()->id, 404);
+        $data = $request->validate(['qty' => ['required', 'integer', 'between:1,9']]);
+
+        $invoice = $billing->createAddonInvoice($request->user(), $service, (int) $data['qty']);
+
+        return redirect()->route('invoices.show', $invoice);
+    }
+
     /** Ganti password VPN (mis. bila password pernah tersebar). Akun di CHR ikut diperbarui. */
     public function resetSecret(Request $request, Service $service)
     {

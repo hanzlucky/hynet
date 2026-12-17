@@ -9,7 +9,7 @@
             <tr>
                 <td class="font-mono text-slate-900 dark:text-white">{{ $inv->number }}</td>
                 <td>{{ $inv->plan->product->name }} · {{ $inv->plan->durationLabel() }}</td>
-                <td>{{ $inv->type === 'renew' ? 'Perpanjangan' : 'Baru' }}</td>
+                <td>{{ ['renew' => 'Perpanjangan', 'addon' => 'Port tambahan'][$inv->type] ?? 'Baru' }}</td>
                 <td><x-rupiah :value="$inv->total"/></td>
                 <td><x-status-badge :status="$inv->status" :label="$inv->statusLabel()"/></td>
                 <td>{{ $inv->created_at->translatedFormat('d M Y H:i') }}</td>

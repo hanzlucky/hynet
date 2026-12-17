@@ -195,4 +195,44 @@ class VpnRemoteProvisioningTest extends TestCase
         $other = User::factory()->create();
         $this->actingAs($other)->post(route('services.reset-secret', $svc))->assertNotFound();
     }
+
+    public function test_addon_ports_prorated_then_allocated_and_charged_on_renewal(): void
+    {
+        $user = User::factory()->create(['phone' => '0812']);
+        $svc = $this->buyVpnRemote($user);
+        $svc->update(['expires_at' => now()->addDays(15)->addHour()]);
+
+        $this->actingAs($user)->get(route('services.show', $svc))->assertOk()->assertSee('Tambah port remote');
+        $this->actingAs($user)->post(route('services.add-ports', $svc), ['qty' => 2])->assertRedirect();
+        $inv = Invoice::where('type', 'addon')->firstOrFail();
+        $this->assertSame(2, $inv->addon_ports);
+        $this->assertSame(5000, $inv->total); // 2 port x Rp5.000 x 15/30 hari
+
+        app(PaymentService::class)->markPaid($inv, 'manual', 'addon-1');
+        $svc->refresh();
+        $this->assertCount(3, $svc->remotePorts);
+        $this->assertSame([20000, 20001, 20002], $svc->remotePorts->pluck('public_port')->all());
+        $this->assertSame('active', $svc->status);
+        $this->assertCount(3 + 1, $this->ros->items('/ip/firewall/nat')); // 3 dst-nat + 1 src-nat
+        $this->assertSame(2, $svc->extraPorts());
+
+        // perpanjangan 1 bulan: Rp8.000 + 2 port x Rp5.000
+        $plan = $svc->product->plans()->where('duration_months', 1)->first();
+        $this->actingAs($user)->post(route('services.renew', $svc), ['plan_id' => $plan->id])->assertRedirect();
+        $renew = Invoice::where('type', 'renew')->firstOrFail();
+        $this->assertSame(18000, $renew->total);
+        $this->assertSame(2, $renew->addon_ports);
+    }
+
+    public function test_addon_not_available_for_trial_or_other_users(): void
+    {
+        $user = User::factory()->create(['phone' => '0812']);
+        $svc = $this->buyVpnRemote($user);
+        $this->actingAs(User::factory()->create())->post(route('services.add-ports', $svc), ['qty' => 1])->assertNotFound();
+
+        $trial = Product::where('type', 'vpn_remote')->first()->trialPlan();
+        $svc->update(['plan_id' => $trial->id]);
+        $this->actingAs($user)->post(route('services.add-ports', $svc), ['qty' => 1])->assertSessionHasErrors('qty');
+        $this->assertSame(0, Invoice::where('type', 'addon')->count());
+    }
 }

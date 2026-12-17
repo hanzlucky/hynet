@@ -1,6 +1,6 @@
 <p>Setelah layanan VPN Remote aktif, semua yang Anda perlukan ada di halaman <strong>Layanan Saya → Detail</strong>.</p>
 <h2>1. Atur tujuan remote</h2>
-<p>Setiap langganan mendapat 1 port remote. Bawaannya mengarah ke Winbox router Anda (8291). Ingin remote OLT atau ONT? Ganti tujuannya di bagian <em>Atur tujuan remote</em>: isi IP lokal perangkat dan port-nya (80, 443, atau 8080), atau ketik <code>router</code> untuk MikroTik itu sendiri. Butuh beberapa perangkat sekaligus? Ambil langganan tambahan.</p>
+<p>Setiap langganan mendapat 1 port remote. Bawaannya mengarah ke Winbox router Anda (8291). Ingin remote OLT atau ONT? Ganti tujuannya di bagian <em>Atur tujuan remote</em>: isi IP lokal perangkat dan port-nya (80, 443, atau 8080), atau ketik <code>router</code> untuk MikroTik itu sendiri. Butuh remote beberapa perangkat sekaligus? Pakai <em>Tambah port remote</em> di halaman layanan (dibayar prorata, tanpa langganan baru).</p>
 <h2>2. Tempel script</h2>
 <p>Salin script dari dashboard (pilih L2TP/IPsec atau SSTP), buka Winbox → <strong>New Terminal</strong>, tempel, lalu tekan Enter. Script membuat interface <code>hynet-remote</code> dan aturan NAT berlabel <code>hynet</code>. Aman dijalankan ulang kapan saja.</p>
 <h2>3. Remote dari mana saja</h2>

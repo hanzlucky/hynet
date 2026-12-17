@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Provisioning\ResourceAllocator;
+
 use App\Jobs\ProvisionServiceJob;
 use App\Models\AuditLog;
 use App\Models\Invoice;
@@ -75,7 +77,10 @@ class PaymentService
             $locked->coupon?->increment('used_count');
 
             $plan = $locked->plan;
-            if ($locked->type === 'renew' && $locked->service) {
+            if ($locked->type === 'addon' && $locked->service) {
+                $service = Service::whereKey($locked->service_id)->lockForUpdate()->first();
+                app(ResourceAllocator::class)->addPorts($service, max(1, $locked->addon_ports));
+            } elseif ($locked->type === 'renew' && $locked->service) {
                 $service = Service::whereKey($locked->service_id)->lockForUpdate()->first();
                 $base = $service->expires_at && $service->expires_at->isFuture() ? $service->expires_at : now();
                 $service->update([
@@ -103,6 +108,18 @@ class PaymentService
 
         if (! $service) {
             return false;
+        }
+
+        if ($invoice->fresh()->type === 'addon') {
+            // Port baru: di mode otomatis langsung dibuat di CHR; di mode manual admin menjalankan Script CHR.
+            if (config('hynet.provisioning.driver') === 'routeros') {
+                ProvisionServiceJob::dispatch($service->id, 'provision');
+            } else {
+                $service->update(['provisioning_status' => 'manual']);
+            }
+            $invoice->user->notify(new InvoicePaid($invoice->fresh()));
+
+            return true;
         }
 
         $action = $invoice->fresh()->type === 'renew' && $service->status === 'suspended' ? 'unsuspend' : ($service->provisioning_status === 'done' ? 'none' : 'provision');

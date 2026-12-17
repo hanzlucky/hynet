@@ -69,13 +69,27 @@ class ResourceAllocator
         throw new RuntimeException("Pool IP {$cidr} di node {$node->name} sudah penuh.");
     }
 
-    private function allocatePorts(Service $service, Node $node): void
+    /** Tambah port remote (add-on) ke layanan yang sudah punya node. */
+    public function addPorts(Service $service, int $qty): void
+    {
+        DB::transaction(function () use ($service, $qty) {
+            $node = Node::whereKey($service->node_id)->lockForUpdate()->firstOrFail();
+            $start = (int) $service->remotePorts()->max('sort') + 1;
+            $slots = [];
+            for ($i = 0; $i < $qty; $i++) {
+                $slots[$start + $i] = ['label' => 'Port tambahan '.($start + $i), 'target_host' => '', 'target_port' => 80];
+            }
+            $this->allocatePorts($service, $node, $slots);
+        });
+    }
+
+    private function allocatePorts(Service $service, Node $node, ?array $slots = null): void
     {
         $used = RemotePort::where('node_id', $node->id)->pluck('public_port')->flip();
         $port = $node->port_range_start ?: 20000;
         $max = $node->port_range_end ?: 59999;
 
-        foreach (config('hynet.provisioning.default_remote_ports') as $i => $slot) {
+        foreach ($slots ?? config('hynet.provisioning.default_remote_ports') as $i => $slot) {
             while (isset($used[$port])) {
                 $port++;
             }

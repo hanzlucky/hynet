@@ -42,6 +42,8 @@ class ProductResource extends Resource
             TextInput::make('tagline')->columnSpanFull(),
             Textarea::make('description')->label('Deskripsi')->rows(4)->columnSpanFull(),
             \Filament\Forms\Components\TagsInput::make('features')->label('Fitur')->columnSpanFull(),
+            TextInput::make('addon_port_price')->label('Harga port tambahan (per port per bulan)')->numeric()->prefix('Rp')
+                ->helperText('Khusus VPN Remote. Kosongkan jika pelanggan tidak boleh menambah port.'),
             TextInput::make('sort_order')->label('Urutan')->numeric()->default(0),
             Toggle::make('is_active')->label('Tampil di website')->default(true),
         ]);

@@ -69,6 +69,12 @@ class Service extends Model
         return $this->hasMany(RemotePort::class)->orderBy('sort');
     }
 
+    /** Jumlah port remote di luar port bawaan paket (dibeli sebagai add-on). */
+    public function extraPorts(): int
+    {
+        return max(0, $this->remotePorts()->count() - count(config('hynet.provisioning.default_remote_ports')));
+    }
+
     public function daysLeft(): ?int
     {
         return $this->expires_at ? (int) now()->startOfDay()->diffInDays($this->expires_at->copy()->startOfDay(), false) : null;

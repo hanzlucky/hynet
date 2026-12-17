@@ -13,7 +13,11 @@
             <x-status-badge :status="$invoice->status" :label="$invoice->statusLabel()"/>
         </div>
         <div class="mt-8 space-y-3 text-sm">
-            <div class="flex justify-between"><span>{{ $invoice->plan->product->name }} · {{ $invoice->plan->durationLabel() }} {{ $invoice->type === 'renew' ? '(perpanjangan)' : '' }}</span><x-rupiah :value="$invoice->subtotal"/></div>
+            @if($invoice->type === 'addon')
+                <div class="flex justify-between"><span>{{ $invoice->plan->product->name }} #{{ $invoice->service_id }} · {{ $invoice->addon_ports }} port remote tambahan (prorata)</span><x-rupiah :value="$invoice->subtotal"/></div>
+            @else
+                <div class="flex justify-between"><span>{{ $invoice->plan->product->name }} · {{ $invoice->plan->durationLabel() }} {{ $invoice->type === 'renew' ? '(perpanjangan)' : '' }}{{ $invoice->addon_ports ? ' + '.$invoice->addon_ports.' port tambahan' : '' }}</span><x-rupiah :value="$invoice->subtotal"/></div>
+            @endif
             @if($invoice->discount)
                 <div class="flex justify-between text-emerald-600"><span>Diskon {{ $invoice->coupon?->code }}</span><span>-<x-rupiah :value="$invoice->discount"/></span></div>
             @endif

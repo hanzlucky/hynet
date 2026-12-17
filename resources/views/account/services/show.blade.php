@@ -148,8 +148,35 @@
                         </label>
                     @endforeach
                 </div>
+                @if(($extra = $service->extraPorts()) && $service->product->addon_port_price)
+                    <p class="text-xs text-slate-500">Termasuk {{ $extra }} port tambahan × <x-rupiah :value="$service->product->addon_port_price"/>/bulan, ditambahkan otomatis di invoice.</p>
+                @endif
                 <input class="input" name="coupon" placeholder="Kode kupon (opsional)">
                 <button class="btn-primary w-full">Buat invoice perpanjangan</button>
+            </form>
+        @endif
+        @if($service->product->type === 'vpn_remote' && $service->product->addon_port_price && $service->status === 'active' && ! $service->plan?->is_trial && $service->expires_at?->isFuture())
+            @php($maxPorts = (int) config('hynet.provisioning.max_remote_ports'))
+            @php($left = max(0, $maxPorts - $service->remotePorts->count()))
+            <form method="POST" action="{{ route('services.add-ports', $service) }}" class="card space-y-4 p-6">
+                @csrf
+                <div>
+                    <h2 class="text-lg font-semibold">Tambah port remote</h2>
+                    <p class="mt-1 text-sm text-slate-500">Remote perangkat lain (OLT, ONT, CCTV) tanpa langganan baru. <x-rupiah :value="$service->product->addon_port_price"/>/port/bulan, dibayar prorata sampai {{ $service->expires_at->translatedFormat('d M Y') }}.</p>
+                </div>
+                @if($left > 0)
+                    <select name="qty" class="input">
+                        @foreach(range(1, min(5, $left)) as $n)
+                            @php($q = app(\App\Services\BillingService::class)->addonQuote($service, $n))
+                            <option value="{{ $n }}">{{ $n }} port · Rp{{ number_format($q['total'], 0, ',', '.') }} ({{ $q['days'] }} hari)</option>
+                        @endforeach
+                    </select>
+                    @error('qty')<p class="error">{{ $message }}</p>@enderror
+                    <button class="btn-secondary w-full">Buat invoice port tambahan</button>
+                    <p class="text-xs text-slate-500">Setelah lunas, port baru muncul di tabel Alamat remote. Atur tujuannya lalu tempel ulang script.</p>
+                @else
+                    <p class="text-sm text-slate-500">Sudah mencapai batas {{ $maxPorts }} port per layanan.</p>
+                @endif
             </form>
         @endif
         <div class="card p-6">
